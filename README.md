@@ -17,14 +17,10 @@ pública e o BFF que fica entre o browser e o orquestrador.
 | BFF `/api/chat` com streaming, validação, limites, erros sanitizados | feito, testado (unitário + browser contra um mock do agno) |
 | Chat com indicador de tool, markdown seguro, Reenviar | feito, testado no browser |
 | Feedback 👍/👎 (`/api/feedback`) | feito, testado |
-| **Chips de fonte e selo "Fora da base"** | **pendente:** falta o formato real do resultado de `buscar_regras_comer_fora` (ver abaixo) |
-| Teste contra o orquestrador real | contrato confirmado (multipart + Bearer + SSE, `RunError` real tratado, fixtures em `tests/fixtures/`); **run completo com tool call pendente** (cota do LLM esgotada em 2026-12-21) |
+| Chips de fonte e selo "Fora da base" | feito, a partir do resultado real das tools (runs gravados em `tests/fixtures/run-*.sse`); ver "Fontes e cobertura" em Decisões |
+| Teste contra o orquestrador real | feito: runs completos com tool call, simulação, conflito de versões, `cobertura: "baixa"` e `RunError` real, todos gravados como fixtures |
 | Deploy no Vercel | feito: https://comer-fora-web.vercel.app (limites **em memória** até configurar o Upstash) |
 | `/avaliacao` | adiada por decisão do autor |
-
-O extrator de fontes (`src/lib/sources.ts`) é um stub que devolve vazio de
-propósito: os nomes dos campos (`doc_id`, versão, revogada, `cobertura`) só
-entram depois de ver um stream real, não por suposição.
 
 ## Rodar local
 
@@ -98,6 +94,25 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
 - **CSP com `'unsafe-inline'` em scripts.** O Next injeta scripts inline para
   hidratar; sem nonce (middleware) um `script-src 'self'` puro quebraria os
   botões em silêncio. É o custo de manter simples.
+- **Fontes e cobertura** (`src/lib/sources.ts`). Tudo sai do **resultado das
+  tools**, nunca do texto que o modelo escreveu. O nome da tool chega com
+  prefixo de namespace (`comer_fora__buscar_regras_comer_fora`), então a
+  comparação é pelo nome sem prefixo.
+  - Chip `doc_id · vX.Y.Z` único por `doc_id@versao`: a mesma regra volta em
+    vários trechos e em várias chamadas. A versão chega sem "v" (`2.0.0`).
+  - `status` diferente de `vigente` (hoje só `revogado`) vira chip cinza com o
+    rótulo "revogada", depois das vigentes.
+  - Na simulação (`simular_giftback`) o chip é a regra usada (`regra.doc_id` e
+    `regra.versao` do resultado).
+  - `cobertura: "baixa"`: selo **Fora da base** e **nenhum chip**. A busca devolve
+    os 5 trechos mais próximos mesmo sem cobertura, mas o agente responde
+    "não sei" e esses trechos não sustentam a resposta.
+  - Com várias buscas no mesmo run, o selo só aparece se **todas** vieram com
+    cobertura baixa. Se o agente reformulou e a segunda cobriu, a resposta está
+    fundamentada.
+  - Limite conhecido: pergunta sem relação com o Comer Fora (ex.: a Copa de 1994)
+    o agente recusa **sem chamar tool**. Sem resultado não há `cobertura` para
+    ler, então não aparece selo nem chip; só o texto "não sei".
 - **Sem indexação** (`noindex`): são regras fictícias.
 
 ## Deploy no Vercel

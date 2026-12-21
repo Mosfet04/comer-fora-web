@@ -1,0 +1,81 @@
+event: RunStarted
+data: {"created_at":1700000000,"event":"RunStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: ModelRequestStarted
+data: {"created_at":1700000000,"event":"ModelRequestStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: ModelRequestCompleted
+data: {"created_at":1700000000,"event":"ModelRequestCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google","input_tokens":1151,"output_tokens":55,"total_tokens":1206,"time_to_first_token":1.32110934800005,"reasoning_tokens":0,"cache_read_tokens":0,"cache_write_tokens":0}
+
+event: ToolCallStarted
+data: {"created_at":1700000000,"event":"ToolCallStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"tool":{"tool_call_id":"call_14465610583992455251","tool_name":"comer_fora__simular_giftback","tool_args":{"taxa_retorno_estimada":0.2,"percentual_giftback":0.1,"reservas_mes":300,"ticket_medio":80},"tool_call_error":null,"result":null,"metrics":null,"child_run_id":null,"stop_after_tool_call":false,"created_at":1700000000,"requires_confirmation":null,"confirmed":null,"confirmation_note":null,"requires_user_input":null,"user_input_schema":null,"user_feedback_schema":null,"answered":null,"external_execution_required":null,"external_execution_silent":null,"approval_type":null,"approval_id":null,"parent_tool_call_id":null}}
+
+event: ToolCallCompleted
+data: {"created_at":1700000000,"event":"ToolCallCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"comer_fora__simular_giftback(...) completed in 0.0410s. ","tool":{"tool_call_id":"call_14465610583992455251","tool_name":"comer_fora__simular_giftback","tool_args":{"taxa_retorno_estimada":0.2,"percentual_giftback":0.1,"reservas_mes":300,"ticket_medio":80},"tool_call_error":false,"result":"{\n  \"custo_mensal\": 2400.0,\n  \"receita_incremental\": 4800.0,\n  \"resultado_liquido\": -480.0,\n  \"taxa_retorno_equilibrio\": 0.25,\n  \"premissas\": [\n    \"O Giftback é cobrado na emissão, em toda reserva concluída, mesmo que o crédito não seja usado.\",\n    \"Margem de contribuição fictícia de 40% sobre a receita.\",\n    \"Cada cliente que retorna faz uma visita adicional no mês, com o mesmo ticket médio.\",\n    \"O crédito vale por 30 dias.\",\n    \"Não inclui taxas do Comer Fora, totem nem clientes que voltariam sem o Giftback.\"\n  ],\n  \"regra\": {\n    \"doc_id\": \"giftback-politica-v2\",\n    \"versao\": \"2.0.0\"\n  },\n  \"formula\": \"custo = reservas_mes x ticket_medio x percentual_giftback; receita_incremental = reservas_mes x taxa_retorno_estimada x ticket_medio; resultado_liquido = receita_incremental x margem_contribuicao - custo; taxa_retorno_equilibrio = percentual_giftback / margem_contribuicao\"\n}","metrics":{"start_time":0.0,"end_time":0.0,"duration":0.04104208100000051},"child_run_id":null,"stop_after_tool_call":false,"created_at":1700000000,"requires_confirmation":null,"confirmed":null,"confirmation_note":null,"requires_user_input":null,"user_input_schema":null,"user_feedback_schema":null,"answered":null,"external_execution_required":null,"external_execution_silent":null,"approval_type":null,"approval_id":null,"parent_tool_call_id":null}}
+
+event: ModelRequestStarted
+data: {"created_at":1700000000,"event":"ModelRequestStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"Com base nos","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" dados informados, aqui está a simulação do Giftback (considerando a regra do","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" documento **giftback-politica-v2**, versão **2.0.0**):\n\n### Premissas da","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" simulação\n* **Ticket médio:** R$ 80,00\n* **Reservas por mês:** 300\n","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"* **Percentual de Giftback:** 10%\n* **Taxa de retorno estimada:** 20","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"%\n* *Outras premissas:* O custo é cobrado na emissão (toda reserva concluída, mesmo","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" que o crédito não seja usado); margem de contribuição de 40% sobre a receita incremental; cada cliente que retorna faz","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" uma visita adicional no mês com o mesmo ticket médio; validade do crédito de 30 dias.\n\n---\n\n### Resultado Estim","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"ado\n* **Custo mensal do Giftback:** R$ 2.400,00\n*","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" **Receita incremental estimada:** R$ 4.800,00\n* **Resultado líquido:** **","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"- R$ 480,00** *(déficit)*\n* **Taxa de retorno de","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" equilíbrio:** 25% *(taxa mínima necessária para o programa zerar o resultado com estes parâmetros)*\n\nComo","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" o resultado líquido ficou negativo, com esses números a operação tem um prejuízo estimado de **R$ 480,0","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"0** no mês, pois a taxa de retorno de 20% ficou abaixo dos 25% necessários para o equilíbrio","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":". \n\n*Lembre-se: esta é uma estimativa baseada nos parâmetros informados e na regra vigente","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" do Comer Fora.*","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"","workflow_agent":false,"content_type":"str","reasoning_content":"","model_provider_data":{}}
+
+event: ModelRequestCompleted
+data: {"created_at":1700000000,"event":"ModelRequestCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google","input_tokens":1527,"output_tokens":357,"total_tokens":1884,"time_to_first_token":0.6107844059999934,"reasoning_tokens":0,"cache_read_tokens":0,"cache_write_tokens":0}
+
+event: RunContentCompleted
+data: {"created_at":1700000000,"event":"RunContentCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0}
+
+event: RunCompleted
+data: {"created_at":1700000000,"event":"RunCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"Com base nos dados informados, aqui está a simulação do Giftback (considerando a regra do documento **giftback-politica-v2**, versão **2.0.0**):\n\n### Premissas da simulação\n* **Ticket médio:** R$ 80,00\n* **Reservas por mês:** 300\n* **Percentual de Giftback:** 10%\n* **Taxa de retorno estimada:** 20%\n* *Outras premissas:* O custo é cobrado na emissão (toda reserva concluída, mesmo que o crédito não seja usado); margem de contribuição de 40% sobre a receita incremental; cada cliente que retorna faz uma visita adicional no mês com o mesmo ticket médio; validade do crédito de 30 dias.\n\n---\n\n### Resultado Estimado\n* **Custo mensal do Giftback:** R$ 2.400,00\n* **Receita incremental estimada:** R$ 4.800,00\n* **Resultado líquido:** **- R$ 480,00** *(déficit)*\n* **Taxa de retorno de equilíbrio:** 25% *(taxa mínima necessária para o programa zerar o resultado com estes parâmetros)*\n\nComo o resultado líquido ficou negativo, com esses números a operação tem um prejuízo estimado de **R$ 480,00** no mês, pois a taxa de retorno de 20% ficou abaixo dos 25% necessários para o equilíbrio. \n\n*Lembre-se: esta é uma estimativa baseada nos parâmetros informados e na regra vigente do Comer Fora.*","content_type":"str","model_provider_data":{},"session_state":{},"metrics":{"input_tokens":2678,"output_tokens":412,"total_tokens":3090,"time_to_first_token":1.4327815450000116,"duration":2.945232197999985,"details":{"model":"gemini-helium"}}}
+

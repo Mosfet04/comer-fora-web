@@ -39,6 +39,8 @@ const MarkdownRenderer: FC<MarkdownRendererProps> = ({ children, classname }) =>
   <ReactMarkdown
     className={cn(
       'prose prose-sm max-w-none break-words prose-p:my-2 prose-li:my-0.5 prose-a:text-brand',
+      // O typography desenha crases em volta do `code` inline; o doc_id já está em destaque.
+      'prose-code:before:content-none prose-code:after:content-none',
       classname
     )}
     components={components}

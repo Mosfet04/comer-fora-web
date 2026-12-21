@@ -1,46 +1,13 @@
-import { readFileSync } from 'node:fs'
-
 import { describe, expect, it, vi } from 'vitest'
 
-import { chatReducer, type AgentMessage, type Message } from '@/lib/chat-state'
 import { classifyRunError, createRunStream, type RunSummary } from '@/lib/run-stream'
-import { parseBuffer } from '@/lib/useAIResponseStream'
+
+import { collect, events, fixture, neverAborted, streamOf, throughBff, throughBrowser } from './helpers/pipeline'
 
 // Eventos SINTÉTICOS no formato SSE do agno (nomes do enum do playground).
 // Não são um run gravado: servem só para provar o filtro e a sanitização.
 const sse = (event: string, data: Record<string, unknown>) =>
   `event: ${event}\ndata: ${JSON.stringify({ event, ...data })}\n\n`
-
-function streamOf(chunks: string[], failWith?: Error) {
-  const encoder = new TextEncoder()
-  let i = 0
-  return new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (i < chunks.length) controller.enqueue(encoder.encode(chunks[i++]))
-      else if (failWith) controller.error(failWith)
-      else controller.close()
-    }
-  })
-}
-
-async function collect(stream: ReadableStream<Uint8Array>) {
-  const reader = stream.getReader()
-  const decoder = new TextDecoder()
-  let out = ''
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) return out
-    out += decoder.decode(value, { stream: true })
-  }
-}
-
-const events = (raw: string) =>
-  raw
-    .split('\n\n')
-    .filter(Boolean)
-    .map((block) => JSON.parse(block.split('\n').find((l) => l.startsWith('data:'))!.slice(5)))
-
-const neverAborted = new AbortController().signal
 
 function run(chunks: string[], opts: { failWith?: Error; deadline?: AbortSignal } = {}) {
   const onFinish = vi.fn<(summary: RunSummary) => void>()
@@ -213,26 +180,8 @@ describe('classifyRunError', () => {
   })
 })
 
-// Fixtures REAIS: streams gravados do orquestrador de verdade (sanitizados:
-// run_id/session_id/created_at trocados; sem chave, host ou id de projeto).
-// Foram capturados quando o Gemini respondeu 503 e depois 429 de cota diária,
-// os dois como RunError dentro de um HTTP 200.
-const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')
-
-async function throughBff(raw: string) {
-  const onFinish = vi.fn<(summary: RunSummary) => void>()
-  const out = await collect(createRunStream(streamOf([raw]), { deadline: neverAborted, onFinish }))
-  return { out, onFinish }
-}
-
-// O que o browser faz com o que o BFF entregou.
-function throughBrowser(sse: string): AgentMessage {
-  let state: Message[] = chatReducer([], { type: 'send', question: 'q', userMessageId: 'u', agentMessageId: 'a' })
-  parseBuffer(sse, (chunk) => {
-    state = chatReducer(state, { type: 'chunk', chunk })
-  })
-  return state.at(-1) as AgentMessage
-}
+// Fixtures REAIS (ver tests/helpers/pipeline.ts): capturados quando o Gemini respondeu 503 e
+// depois 429 de cota diária, os dois como RunError dentro de um HTTP 200.
 
 describe.each([
   ['run-error-503-alta-demanda.sse', 'overloaded', 'high demand'],

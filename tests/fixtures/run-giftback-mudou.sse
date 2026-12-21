@@ -1,0 +1,72 @@
+event: RunStarted
+data: {"created_at":1700000000,"event":"RunStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: ModelRequestStarted
+data: {"created_at":1700000000,"event":"ModelRequestStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: ModelRequestCompleted
+data: {"created_at":1700000000,"event":"ModelRequestCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google","input_tokens":1125,"output_tokens":43,"total_tokens":1168,"time_to_first_token":0.9672573610000086,"reasoning_tokens":0,"cache_read_tokens":0,"cache_write_tokens":0}
+
+event: ToolCallStarted
+data: {"created_at":1700000000,"event":"ToolCallStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"tool":{"tool_call_id":"call_6270322355500119357","tool_name":"comer_fora__buscar_regras_comer_fora","tool_args":{"pergunta":"O que mudou na política de Giftback?","incluir_revogados":true},"tool_call_error":null,"result":null,"metrics":null,"child_run_id":null,"stop_after_tool_call":false,"created_at":1700000000,"requires_confirmation":null,"confirmed":null,"confirmation_note":null,"requires_user_input":null,"user_input_schema":null,"user_feedback_schema":null,"answered":null,"external_execution_required":null,"external_execution_silent":null,"approval_type":null,"approval_id":null,"parent_tool_call_id":null}}
+
+event: ToolCallCompleted
+data: {"created_at":1700000000,"event":"ToolCallCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"comer_fora__buscar_regras_comer_fora(pergunta=..., incluir_revogados=True) completed in 0.6225s. ","tool":{"tool_call_id":"call_6270322355500119357","tool_name":"comer_fora__buscar_regras_comer_fora","tool_args":{"pergunta":"O que mudou na política de Giftback?","incluir_revogados":true},"tool_call_error":false,"result":"{\n  \"cobertura\": \"ok\",\n  \"aviso_conflito\": \"Há versões diferentes de 'Política de Giftback': giftback-politica-v2 v2.0.0 (vigente), giftback-politica-v1 v1.0.0 (revogado). Só a versão vigente vale hoje.\",\n  \"trechos\": [\n    {\n      \"doc_id\": \"giftback-politica-v2\",\n      \"titulo\": \"Política de Giftback\",\n      \"secao\": \"Validade do crédito\",\n      \"versao\": \"2.0.0\",\n      \"status\": \"vigente\",\n      \"vigente_desde\": \"2026-03-01\",\n      \"score\": 0.031,\n      \"trecho\": \"O crédito de Giftback vale por 30 dias a partir da emissão. Crédito vencido não é reemitido.\"\n    },\n    {\n      \"doc_id\": \"giftback-politica-v2\",\n      \"titulo\": \"Política de Giftback\",\n      \"secao\": \"Percentual máximo\",\n      \"versao\": \"2.0.0\",\n      \"status\": \"vigente\",\n      \"vigente_desde\": \"2026-03-01\",\n      \"score\": 0.0308,\n      \"trecho\": \"O restaurante escolhe o percentual de Giftback, até o máximo de 15% do valor da conta.\"\n    },\n    {\n      \"doc_id\": \"giftback-politica-v2\",\n      \"titulo\": \"Política de Giftback\",\n      \"secao\": \"Créditos emitidos na regra anterior\",\n      \"versao\": \"2.0.0\",\n      \"status\": \"vigente\",\n      \"vigente_desde\": \"2026-03-01\",\n      \"score\": 0.0307,\n      \"trecho\": \"Crédito emitido até 28 de fevereiro de 2026 mantém a validade informada na emissão.\"\n    },\n    {\n      \"doc_id\": \"giftback-politica-v1\",\n      \"titulo\": \"Política de Giftback\",\n      \"secao\": \"Validade do crédito\",\n      \"versao\": \"1.0.0\",\n      \"status\": \"revogado\",\n      \"vigente_desde\": \"2025-06-01\",\n      \"score\": 0.0323,\n      \"trecho\": \"O crédito de Giftback vale por 90 dias a partir da emissão.\"\n    },\n    {\n      \"doc_id\": \"giftback-politica-v1\",\n      \"titulo\": \"Política de Giftback\",\n      \"secao\": \"Percentual máximo\",\n      \"versao\": \"1.0.0\",\n      \"status\": \"revogado\",\n      \"vigente_desde\": \"2025-06-01\",\n      \"score\": 0.0313,\n      \"trecho\": \"O restaurante escolhe o percentual de Giftback, até o máximo de 20% do valor da conta.\"\n    }\n  ]\n}","metrics":{"start_time":0.0,"end_time":0.0,"duration":0.6225146119999749},"child_run_id":null,"stop_after_tool_call":false,"created_at":1700000000,"requires_confirmation":null,"confirmed":null,"confirmation_note":null,"requires_user_input":null,"user_input_schema":null,"user_feedback_schema":null,"answered":null,"external_execution_required":null,"external_execution_silent":null,"approval_type":null,"approval_id":null,"parent_tool_call_id":null}}
+
+event: ModelRequestStarted
+data: {"created_at":1700000000,"event":"ModelRequestStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"H","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"ouve uma atualização na política de Giftback (a versão anterior, `giftback-politica-v","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"1` v1.0.0, foi revogada, e a nova regra vigente é a `giftback-politica-v2","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"` v2.0.0, válida desde 01/03/2026). \n\nAs principais mudanças foram","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":":\n\n* **Percentual máximo:** Antes (`giftback-politica-v1`), o restaurante podia oferecer até ","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"20% do valor da conta como Giftback. Na regra atual (`giftback-politica-v2`), o","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" limite máximo passou a ser de **15%**.\n* **Validade do crédito:** Antes (`giftback-politica-","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"v1`), o crédito de Giftback valia por 90 dias. Na regra atual (`giftback-politica-v2`), o","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" prazo de validade foi reduzido para **30 dias**","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" a partir da emissão (créd","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"itos vencidos não são reemitidos).\n\n*Nota sobre a transição (`","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"giftback-politica-v2`):* Créditos emitidos até 28 de fevereiro de 2026 mant","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"êm a validade informada na época da emissão.","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"","workflow_agent":false,"content_type":"str","reasoning_content":"","model_provider_data":{}}
+
+event: ModelRequestCompleted
+data: {"created_at":1700000000,"event":"ModelRequestCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google","input_tokens":1937,"output_tokens":265,"total_tokens":2202,"time_to_first_token":0.5831094050000161,"reasoning_tokens":0,"cache_read_tokens":0,"cache_write_tokens":0}
+
+event: RunContentCompleted
+data: {"created_at":1700000000,"event":"RunContentCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0}
+
+event: RunCompleted
+data: {"created_at":1700000000,"event":"RunCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"Houve uma atualização na política de Giftback (a versão anterior, `giftback-politica-v1` v1.0.0, foi revogada, e a nova regra vigente é a `giftback-politica-v2` v2.0.0, válida desde 01/03/2026). \n\nAs principais mudanças foram:\n\n* **Percentual máximo:** Antes (`giftback-politica-v1`), o restaurante podia oferecer até 20% do valor da conta como Giftback. Na regra atual (`giftback-politica-v2`), o limite máximo passou a ser de **15%**.\n* **Validade do crédito:** Antes (`giftback-politica-v1`), o crédito de Giftback valia por 90 dias. Na regra atual (`giftback-politica-v2`), o prazo de validade foi reduzido para **30 dias** a partir da emissão (créditos vencidos não são reemitidos).\n\n*Nota sobre a transição (`giftback-politica-v2`):* Créditos emitidos até 28 de fevereiro de 2026 mantêm a validade informada na época da emissão.","content_type":"str","model_provider_data":{},"session_state":{},"metrics":{"input_tokens":3062,"output_tokens":308,"total_tokens":3370,"time_to_first_token":1.0838903609999875,"duration":9.438640336999981,"details":{"model":"gemini-helium"}}}
+

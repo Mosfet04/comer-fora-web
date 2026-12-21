@@ -1,0 +1,30 @@
+event: RunStarted
+data: {"created_at":1700000000,"event":"RunStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: ModelRequestStarted
+data: {"created_at":1700000000,"event":"ModelRequestStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"Não posso ajudar com","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" a previsão do tempo. Sou o copiloto do restaurante parceiro para regras e","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":" simulação de Giftback do Comer Fora. Se tiver alguma dúvida sobre o programa, reservas, taxas ou quiser simular o Gift","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"back, é só me avisar!","workflow_agent":false,"content_type":"str","reasoning_content":""}
+
+event: RunContent
+data: {"created_at":1700000000,"event":"RunContent","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"","workflow_agent":false,"content_type":"str","reasoning_content":"","model_provider_data":{}}
+
+event: ModelRequestCompleted
+data: {"created_at":1700000000,"event":"ModelRequestCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google","input_tokens":1128,"output_tokens":55,"total_tokens":1183,"time_to_first_token":5.353467274000025,"reasoning_tokens":0,"cache_read_tokens":0,"cache_write_tokens":0}
+
+event: RunContentCompleted
+data: {"created_at":1700000000,"event":"RunContentCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0}
+
+event: RunCompleted
+data: {"created_at":1700000000,"event":"RunCompleted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"Não posso ajudar com a previsão do tempo. Sou o copiloto do restaurante parceiro para regras e simulação de Giftback do Comer Fora. Se tiver alguma dúvida sobre o programa, reservas, taxas ou quiser simular o Giftback, é só me avisar!","content_type":"str","model_provider_data":{},"session_state":{},"metrics":{"input_tokens":1128,"output_tokens":55,"total_tokens":1183,"time_to_first_token":5.471830212999976,"duration":5.645957249999981,"details":{"model":"gemini-helium"}}}
+
