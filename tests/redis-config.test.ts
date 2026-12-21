@@ -3,75 +3,87 @@ import { describe, expect, it } from 'vitest'
 import { resolveRedisConfig } from '@/lib/redis-config'
 
 // Valores FALSOS, só para exercitar o formato.
-const TOKEN = 'AbCdEf123456GhIjKl'
-const HOST = 'fit-sparrow-12345.upstash.io'
+const URL_A = 'https://fit-sparrow-12345.upstash.io'
+const URL_B = 'https://other-host-67890.upstash.io'
 
 describe('resolveRedisConfig', () => {
-  it('par REST: usado como está', () => {
-    expect(
-      resolveRedisConfig({ UPSTASH_REDIS_REST_URL: `https://${HOST}`, UPSTASH_REDIS_REST_TOKEN: TOKEN })
-    ).toEqual({ ok: true, url: `https://${HOST}`, token: TOKEN, source: 'rest' })
-  })
-
-  it.each([
-    ['rediss://', `rediss://default:${TOKEN}@${HOST}:6379`],
-    ['redis://', `redis://default:${TOKEN}@${HOST}:6379`],
-    ['sem porta', `rediss://default:${TOKEN}@${HOST}`],
-    ['com espaços em volta', `  rediss://default:${TOKEN}@${HOST}:6379\n`]
-  ])('string de conexão (%s): endpoint REST = https://host e token = senha', (_name, UPSTASH_REDIS_URL) => {
-    expect(resolveRedisConfig({ UPSTASH_REDIS_URL })).toEqual({
+  it('par UPSTASH_REDIS_REST_*: usado como está', () => {
+    expect(resolveRedisConfig({ UPSTASH_REDIS_REST_URL: URL_A, UPSTASH_REDIS_REST_TOKEN: 'tok-a' })).toEqual({
       ok: true,
-      url: `https://${HOST}`,
-      token: TOKEN,
-      source: 'connection_string'
+      url: URL_A,
+      token: 'tok-a',
+      source: 'upstash_rest'
     })
   })
 
-  it('senha com "=" e outros caracteres percent-encoded volta ao valor original', () => {
-    const token = 'abc+def/ghi=='
-    const url = `rediss://default:${encodeURIComponent(token)}@${HOST}:6379`
-    expect(resolveRedisConfig({ UPSTASH_REDIS_URL: url })).toMatchObject({ ok: true, token })
-    // Crua, com "+" e "=": o parser de URL normaliza e o resultado é o mesmo.
-    // (Um "/" cru não cabe: encerraria o trecho de autoridade da URL.)
-    expect(resolveRedisConfig({ UPSTASH_REDIS_URL: `rediss://default:abc+def==@${HOST}:6379` })).toMatchObject({
+  it('par KV_REST_API_* (integração do Vercel)', () => {
+    expect(resolveRedisConfig({ KV_REST_API_URL: URL_A, KV_REST_API_TOKEN: 'tok-kv' })).toEqual({
       ok: true,
-      token: 'abc+def=='
+      url: URL_A,
+      token: 'tok-kv',
+      source: 'kv_rest'
     })
   })
 
-  it('o par REST tem prioridade sobre a string de conexão', () => {
-    const result = resolveRedisConfig({
-      UPSTASH_REDIS_REST_URL: 'https://rest.upstash.io',
-      UPSTASH_REDIS_REST_TOKEN: 'rest-token',
-      UPSTASH_REDIS_URL: `rediss://default:${TOKEN}@${HOST}:6379`
-    })
-    expect(result).toMatchObject({ ok: true, url: 'https://rest.upstash.io', token: 'rest-token', source: 'rest' })
-  })
-
-  it('metade do par REST + string de conexão válida: usa a string', () => {
+  it('UPSTASH_REDIS_REST_* tem prioridade sobre KV_REST_API_*', () => {
     expect(
-      resolveRedisConfig({ UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_URL: `rediss://default:${TOKEN}@${HOST}:6379` })
-    ).toMatchObject({ ok: true, source: 'connection_string' })
+      resolveRedisConfig({
+        UPSTASH_REDIS_REST_URL: URL_A,
+        UPSTASH_REDIS_REST_TOKEN: 'tok-a',
+        KV_REST_API_URL: URL_B,
+        KV_REST_API_TOKEN: 'tok-kv'
+      })
+    ).toMatchObject({ ok: true, url: URL_A, token: 'tok-a', source: 'upstash_rest' })
+  })
+
+  it('par UPSTASH incompleto ou inválido não bloqueia um par KV válido', () => {
+    expect(
+      resolveRedisConfig({ UPSTASH_REDIS_REST_URL: URL_A, KV_REST_API_URL: URL_B, KV_REST_API_TOKEN: 'tok-kv' })
+    ).toMatchObject({ ok: true, url: URL_B, source: 'kv_rest' })
+    expect(
+      resolveRedisConfig({
+        UPSTASH_REDIS_REST_URL: 'rediss://default:x@host:6379',
+        UPSTASH_REDIS_REST_TOKEN: 'tok-a',
+        KV_REST_API_URL: URL_B,
+        KV_REST_API_TOKEN: 'tok-kv'
+      })
+    ).toMatchObject({ ok: true, url: URL_B, source: 'kv_rest' })
+  })
+
+  it('apara espaços e quebras de linha coladas junto do valor', () => {
+    expect(resolveRedisConfig({ KV_REST_API_URL: `  ${URL_A}\n`, KV_REST_API_TOKEN: ' tok-kv \n' })).toMatchObject({
+      ok: true,
+      url: URL_A,
+      token: 'tok-kv'
+    })
   })
 
   it.each([
     ['nada configurado', {}, 'not_set'],
-    ['strings vazias', { UPSTASH_REDIS_REST_URL: '', UPSTASH_REDIS_URL: '  ' }, 'not_set'],
-    ['só a URL REST', { UPSTASH_REDIS_REST_URL: `https://${HOST}` }, 'incomplete_rest_pair'],
-    ['só o token REST', { UPSTASH_REDIS_REST_TOKEN: TOKEN }, 'incomplete_rest_pair'],
-    ['URL https no lugar da string (não traz token)', { UPSTASH_REDIS_URL: `https://${HOST}` }, 'unsupported_connection_string'],
-    ['string sem senha', { UPSTASH_REDIS_URL: `rediss://${HOST}:6379` }, 'unsupported_connection_string'],
-    ['string sem host', { UPSTASH_REDIS_URL: 'rediss://default:abc@' }, 'unsupported_connection_string'],
-    ['lixo', { UPSTASH_REDIS_URL: 'não é uma url' }, 'unsupported_connection_string'],
-    ['senha com percent-encoding quebrado', { UPSTASH_REDIS_URL: `rediss://default:%E0%A4%A@${HOST}` }, 'unsupported_connection_string']
+    ['strings vazias', { UPSTASH_REDIS_REST_URL: '', KV_REST_API_URL: '  ' }, 'not_set'],
+    ['só a URL KV', { KV_REST_API_URL: URL_A }, 'incomplete_pair'],
+    ['só o token KV', { KV_REST_API_TOKEN: 'tok' }, 'incomplete_pair'],
+    ['só a URL UPSTASH', { UPSTASH_REDIS_REST_URL: URL_A }, 'incomplete_pair'],
+    ['URL que é string TCP (KV_URL colado no lugar)', { KV_REST_API_URL: 'rediss://default:tok@host:6379', KV_REST_API_TOKEN: 'tok' }, 'invalid_url'],
+    ['URL sem protocolo', { KV_REST_API_URL: 'fit-sparrow-12345.upstash.io', KV_REST_API_TOKEN: 'tok' }, 'invalid_url'],
+    ['lixo', { KV_REST_API_URL: 'não é uma url', KV_REST_API_TOKEN: 'tok' }, 'invalid_url']
   ])('%s -> fallback em memória (%s)', (_name, env, reason) => {
     expect(resolveRedisConfig(env)).toEqual({ ok: false, reason })
   })
 
+  it('o token somente-leitura e as strings TCP do Vercel nunca são usados', () => {
+    const result = resolveRedisConfig({
+      KV_REST_API_READ_ONLY_TOKEN: 'so-le',
+      KV_URL: 'rediss://default:so-le@host:6379',
+      REDIS_URL: 'rediss://default:x@host:6379'
+    } as never)
+    expect(result).toEqual({ ok: false, reason: 'not_set' })
+  })
+
   it('o motivo da falha nunca carrega o valor da variável', () => {
     const secret = 'segredo-que-nao-pode-vazar'
-    const result = resolveRedisConfig({ UPSTASH_REDIS_URL: `https://default:${secret}@${HOST}` })
+    const result = resolveRedisConfig({ KV_REST_API_URL: `rediss://default:${secret}@host:6379`, KV_REST_API_TOKEN: secret })
     expect(JSON.stringify(result)).not.toContain(secret)
-    expect(JSON.stringify(result)).not.toContain(HOST)
+    expect(JSON.stringify(result)).not.toContain('host')
   })
 })

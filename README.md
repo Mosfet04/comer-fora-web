@@ -45,8 +45,8 @@ instância teria o seu contador. Com Redis, o log de partida traz
 | --- | --- | --- |
 | `ORQ_BASE_URL` | sim | URL do orquestrador (sem barra final). |
 | `ORQ_RUN_KEY` | sim | Chave com escopo de run. **Server-only**: nunca use `NEXT_PUBLIC_` em segredo. Também serve de segredo do HMAC que anonimiza o IP. |
-| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | recomendado | Redis do Upstash (free) para rate limit e contadores de feedback. O par REST do console, usado como está. Tem prioridade sobre a variável abaixo. |
-| `UPSTASH_REDIS_URL` | alternativa ao par REST | A string de conexão `rediss://default:<token>@<host>:6379`. O BFF deriva dela o endpoint REST (`https://<host>`) e o token (a senha da string; no Upstash é o mesmo valor). Uma URL `https://` sozinha não serve: não traz o token. |
+| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | recomendado | Redis do Upstash (free) para rate limit e contadores de feedback. O par REST do console. |
+| `KV_REST_API_URL` + `KV_REST_API_TOKEN` | alternativa | O mesmo Redis quando criado pela integração Upstash do Vercel (ela injeta essas variáveis). Vale se o par acima não estiver definido. `KV_REST_API_READ_ONLY_TOKEN`, `KV_URL` e `REDIS_URL` não são usados: o token só de leitura não grava e as outras são strings TCP. |
 | `DAILY_GLOBAL_CAP` | não | Teto de mensagens por dia (UTC), todos os IPs somados. Padrão 500. |
 | `EVALS_SOURCE_DIR` | não | Pasta de onde `pnpm evals:sync` (e o `pnpm build`) copia os relatórios de evals para `public/evals/`. |
 
@@ -127,7 +127,8 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
    free) e copie a REST URL e o REST token.
 2. No Vercel, importe o repositório (framework detectado: Next.js).
 3. Em **Settings → Environment Variables**, cadastre `ORQ_BASE_URL`,
-   `ORQ_RUN_KEY`, o Redis (`UPSTASH_REDIS_URL`, ou o par
+   `ORQ_RUN_KEY`, o Redis (a integração Upstash do Vercel já injeta
+   `KV_REST_API_URL`/`KV_REST_API_TOKEN`; ou cadastre
    `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`) e, se quiser mudar,
    `DAILY_GLOBAL_CAP`. Variável nova só vale num deploy novo.
 4. A rota `/api/chat` declara `maxDuration = 90` (o run tem prazo de 60 s).

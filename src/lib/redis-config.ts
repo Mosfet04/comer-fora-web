@@ -1,58 +1,57 @@
 // Qual Redis o BFF usa, a partir das variáveis de ambiente. Puro (sem `process.env`) para ser testável.
 //
-// O cliente é o REST do Upstash (`@upstash/redis`), que funciona em serverless sem conexão TCP e
-// precisa de URL https + token. Duas formas de configurar, nesta ordem:
+// O cliente é o REST do Upstash (`@upstash/redis`): funciona em serverless sem conexão TCP e precisa
+// de URL https + token de leitura E escrita. Dois pares aceitos, nesta ordem:
 //
-//   1. UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN  (o par do console do Upstash, usado como está)
-//   2. UPSTASH_REDIS_URL, a string de conexão `rediss://default:<token>@<host>:6379`. No Upstash o
-//      endpoint REST é `https://<host>` e o token REST é a própria senha da string.
+//   1. UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN  (o par do console do Upstash)
+//   2. KV_REST_API_URL + KV_REST_API_TOKEN                (o que a integração Upstash do Vercel injeta)
 //
-// O resultado nunca carrega o valor de uma variável inválida: só um código de motivo, que o log pode
-// imprimir sem vazar segredo.
+// `KV_REST_API_READ_ONLY_TOKEN` não serve (só lê) e `KV_URL`/`REDIS_URL` são strings TCP: nenhum dos
+// três é lido. O resultado nunca carrega o valor de uma variável inválida, só um código de motivo,
+// que o log pode imprimir sem vazar segredo.
 
 export interface RedisEnv {
   UPSTASH_REDIS_REST_URL?: string
   UPSTASH_REDIS_REST_TOKEN?: string
-  UPSTASH_REDIS_URL?: string
+  KV_REST_API_URL?: string
+  KV_REST_API_TOKEN?: string
 }
 
 export type RedisConfig =
-  | { ok: true; url: string; token: string; source: 'rest' | 'connection_string' }
-  | { ok: false; reason: 'not_set' | 'incomplete_rest_pair' | 'unsupported_connection_string' }
+  | { ok: true; url: string; token: string; source: 'upstash_rest' | 'kv_rest' }
+  | { ok: false; reason: 'not_set' | 'incomplete_pair' | 'invalid_url' }
 
 const present = (value: string | undefined): value is string => typeof value === 'string' && value.trim() !== ''
 
-export function resolveRedisConfig(env: RedisEnv): RedisConfig {
-  const restUrl = env.UPSTASH_REDIS_REST_URL
-  const restToken = env.UPSTASH_REDIS_REST_TOKEN
-  if (present(restUrl) && present(restToken)) {
-    return { ok: true, url: restUrl.trim(), token: restToken.trim(), source: 'rest' }
+const isHttpUrl = (value: string) => {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
   }
-
-  const connection = env.UPSTASH_REDIS_URL
-  if (present(connection)) {
-    const derived = fromConnectionString(connection.trim())
-    return derived ? { ok: true, ...derived, source: 'connection_string' } : { ok: false, reason: 'unsupported_connection_string' }
-  }
-
-  // Só uma metade do par REST: é erro de configuração, não "não configurado".
-  return { ok: false, reason: present(restUrl) || present(restToken) ? 'incomplete_rest_pair' : 'not_set' }
 }
 
-function fromConnectionString(value: string): { url: string; token: string } | null {
-  let parsed: URL
-  try {
-    parsed = new URL(value)
-  } catch {
-    return null
+type Source = 'upstash_rest' | 'kv_rest'
+
+export function resolveRedisConfig(env: RedisEnv): RedisConfig {
+  const pairs: { source: Source; url?: string; token?: string }[] = [
+    { source: 'upstash_rest', url: env.UPSTASH_REDIS_REST_URL, token: env.UPSTASH_REDIS_REST_TOKEN },
+    { source: 'kv_rest', url: env.KV_REST_API_URL, token: env.KV_REST_API_TOKEN }
+  ]
+
+  let failure: Extract<RedisConfig, { ok: false }> = { ok: false, reason: 'not_set' }
+  for (const { source, url, token } of pairs) {
+    if (!present(url) && !present(token)) continue
+    if (!present(url) || !present(token)) {
+      failure = { ok: false, reason: 'incomplete_pair' }
+      continue
+    }
+    if (!isHttpUrl(url.trim())) {
+      failure = { ok: false, reason: 'invalid_url' }
+      continue
+    }
+    return { ok: true, url: url.trim(), token: token.trim(), source }
   }
-  // Só TCP (`redis://`, `rediss://`) com senha: uma URL https não traz o token.
-  if (parsed.protocol !== 'rediss:' && parsed.protocol !== 'redis:') return null
-  if (!parsed.hostname || !parsed.password) return null
-  try {
-    // A senha vem percent-encoded (`=` e outros viram %XX ao parsear).
-    return { url: `https://${parsed.hostname}`, token: decodeURIComponent(parsed.password) }
-  } catch {
-    return null
-  }
+  return failure
 }
