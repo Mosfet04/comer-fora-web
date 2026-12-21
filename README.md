@@ -19,7 +19,7 @@ pública e o BFF que fica entre o browser e o orquestrador.
 | Feedback 👍/👎 (`/api/feedback`) | feito, testado |
 | **Chips de fonte e selo "Fora da base"** | **pendente:** falta o formato real do resultado de `buscar_regras_comer_fora` (ver abaixo) |
 | Teste contra o orquestrador real | contrato confirmado (multipart + Bearer + SSE, `RunError` real tratado, fixtures em `tests/fixtures/`); **run completo com tool call pendente** (cota do LLM esgotada em 2026-12-21) |
-| Deploy no Vercel | não feito (aguarda aprovação) |
+| Deploy no Vercel | feito: https://comer-fora-web.vercel.app (limites **em memória** até configurar o Upstash) |
 | `/avaliacao` | adiada por decisão do autor |
 
 O extrator de fontes (`src/lib/sources.ts`) é um stub que devolve vazio de
