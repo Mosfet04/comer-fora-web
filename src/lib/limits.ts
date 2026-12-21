@@ -1,6 +1,8 @@
 // Regra dos limites de uso, pura e testável: quem decide é `checkChatLimits`;
 // de onde vêm os contadores (Upstash ou memória) é detalhe injetado.
 
+import { withTimeout } from './with-timeout'
+
 export type LimitReason = 'minute' | 'day' | 'global'
 
 export type LimitResult =
@@ -58,4 +60,23 @@ export async function checkChatLimits(
     return { ok: false, reason: 'global', retryAfterSec: secondsUntil(nextUtcMidnight(now), now) }
 
   return { ok: true }
+}
+
+/**
+ * Limites no backend principal (Redis) com rede de segurança: se ele errar OU demorar mais que
+ * `timeoutMs`, vale o limite em memória daquela instância. Melhor um limite aproximado do que um
+ * pedido pendurado (ou, pior, um limite que se desliga sem aviso).
+ */
+export async function checkWithFallback(
+  ipKey: string,
+  primary: ChatLimits,
+  fallback: ChatLimits,
+  opts: { timeoutMs: number; onFallback: (error: unknown) => void }
+): Promise<LimitResult> {
+  try {
+    return await withTimeout(checkChatLimits(ipKey, primary), opts.timeoutMs)
+  } catch (error) {
+    opts.onFallback(error)
+    return checkChatLimits(ipKey, fallback)
+  }
 }

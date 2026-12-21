@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 
 import { clientIp, isCrossSite } from '@/lib/request'
 import { MAX_BODY_BYTES, feedbackBodySchema } from '@/lib/schemas'
+import { classifyBackendFailure, withTimeout } from '@/lib/with-timeout'
 import { EnvError } from '@/server/env'
 import { log } from '@/server/log'
-import { getServices, ipKey } from '@/server/services'
+import { REDIS_TIMEOUT_MS, getServices, ipKey } from '@/server/services'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,18 +31,18 @@ export async function POST(request: NextRequest) {
 
   try {
     const { feedbackLimiter, feedback } = getServices()
-    const limit = await feedbackLimiter.limit(ipKey(clientIp(request.headers)))
+    const limit = await withTimeout(feedbackLimiter.limit(ipKey(clientIp(request.headers))), REDIS_TIMEOUT_MS)
     if (!limit.success) {
       const retryAfter = Math.max(1, Math.ceil((limit.reset - Date.now()) / 1000))
       return json(429, { error: 'rate_limited', retry_after: retryAfter }, { 'Retry-After': String(retryAfter) })
     }
 
-    const { counted } = await feedback.record(body.data.run_id, body.data.util)
+    const { counted } = await withTimeout(feedback.record(body.data.run_id, body.data.util), REDIS_TIMEOUT_MS)
     log('info', 'feedback', { run_id: body.data.run_id, util: body.data.util, counted })
     return json(200, { ok: true, counted })
   } catch (error) {
     if (error instanceof EnvError) log('error', 'env_invalid', { variables: error.variables.join(',') })
-    else log('error', 'feedback_failed', { error: error instanceof Error ? error.name : 'unknown' })
+    else log('error', 'feedback_failed', { reason: classifyBackendFailure(error) })
     return json(503, { error: 'unavailable' })
   }
 }

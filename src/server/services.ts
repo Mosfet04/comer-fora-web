@@ -7,7 +7,7 @@ import { Redis } from '@upstash/redis'
 
 import {
   LIMITS,
-  checkChatLimits,
+  checkWithFallback,
   type ChatLimits,
   type DailyCounter,
   type LimitResult,
@@ -20,6 +20,7 @@ import {
   type FeedbackStore
 } from '@/lib/limits-memory'
 import { resolveRedisConfig } from '@/lib/redis-config'
+import { classifyBackendFailure } from '@/lib/with-timeout'
 
 import { getServerEnv } from './env'
 import { log } from './log'
@@ -27,6 +28,12 @@ import { log } from './log'
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
 const FEEDBACK_PER_MINUTE = 30
+
+/**
+ * Prazo de cada operação no Redis (os 3 passos do limite do chat somam no máximo isto, e o
+ * feedback usa para cada passo). Redis saudável responde em dezenas de ms.
+ */
+export const REDIS_TIMEOUT_MS = 3_000
 
 // Um único par de contadores/limitadores por processo. Em `globalThis` para
 // sobreviver ao hot reload do `next dev` (senão cada reload zera o limite).
@@ -83,9 +90,16 @@ function build(): Services {
   const redisConfig = resolveRedisConfig(env)
   if (redisConfig.ok) {
     log('info', 'redis_configured', { backend: 'upstash', source: redisConfig.source })
-    const redis = new Redis({ url: redisConfig.url, token: redisConfig.token })
+    // Uma tentativa extra e curta: quem manda no prazo é `REDIS_TIMEOUT_MS`, não o retry do cliente.
+    const redis = new Redis({
+      url: redisConfig.url,
+      token: redisConfig.token,
+      retry: { retries: 1, backoff: () => 100 }
+    })
+    // O `timeout` do Ratelimit libera o pedido (success: true) em silêncio quando estoura: aqui é
+    // maior que REDIS_TIMEOUT_MS de propósito, para o nosso prazo falhar primeiro e cair no fallback.
     const limiter = (prefix: string, window: ReturnType<typeof Ratelimit.slidingWindow>) =>
-      new Ratelimit({ redis, limiter: window, prefix, analytics: false, timeout: 2_000 })
+      new Ratelimit({ redis, limiter: window, prefix, analytics: false, timeout: 30_000 })
 
     return {
       backend: 'upstash',
@@ -121,16 +135,17 @@ export function getServices(): Services {
   return globalForServices.__comerForaServices
 }
 
-/** Limites do chat; se o Redis falhar, cai para a memória em vez de derrubar o app. */
+/** Limites do chat; se o Redis falhar ou demorar, cai para a memória em vez de derrubar ou pendurar o app. */
 export async function checkChat(ipKey: string): Promise<LimitResult> {
-  const { chat, chatFallback, backend } = getServices()
-  try {
-    return await checkChatLimits(ipKey, chat)
-  } catch (error) {
-    if (backend === 'memory') throw error
-    log('error', 'limits_backend_error', { error: error instanceof Error ? error.name : 'unknown' })
-    return checkChatLimits(ipKey, chatFallback)
-  }
+  const { chat, chatFallback } = getServices()
+  return checkWithFallback(ipKey, chat, chatFallback, {
+    timeoutMs: REDIS_TIMEOUT_MS,
+    onFallback: (error) =>
+      log('error', 'limits_backend_error', {
+        reason: classifyBackendFailure(error),
+        note: 'Redis indisponivel: limites em memoria nesta instancia'
+      })
+  })
 }
 
 /**

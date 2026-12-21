@@ -86,8 +86,12 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
   `RunCompleted`, `RunCancelled`, `RunError` e `ToolCall*`, e só os campos que a
   UI usa. Mensagens do sistema, instruções e metadados do agno não saem do
   servidor.
-- **Limites em Redis, com rede de segurança.** Se o Upstash falhar no meio do
-  pedido, cai para a memória em vez de derrubar o app. O teto global só é
+- **Limites em Redis, com rede de segurança.** Se o Upstash der erro **ou
+  demorar mais de 3 s**, o pedido segue com o limite em memória daquela
+  instância (e o log traz `limits_backend_error` com o motivo: `timeout`,
+  `auth`, `network` ou `other`, nunca a mensagem). Sem prazo, um Redis
+  inalcançável pendurava o chat inteiro antes do prazo do orquestrador começar.
+  O feedback, que só faz sentido no Redis, responde 503 e o botão desfaz o voto. O teto global só é
   incrementado depois dos limites por IP, para IP bloqueado não gastar o teto de
   todo mundo.
 - **Feedback:** um voto por `run_id` (`SET NX`); depois `INCR` em
