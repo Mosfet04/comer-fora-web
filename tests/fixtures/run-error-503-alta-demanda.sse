@@ -1,0 +1,9 @@
+event: RunStarted
+data: {"created_at":1700000000,"event":"RunStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: ModelRequestStarted
+data: {"created_at":1700000000,"event":"ModelRequestStarted","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"model":"gemini-helium","model_provider":"Google"}
+
+event: RunError
+data: {"created_at":1700000000,"event":"RunError","agent_id":"copiloto-comer-fora","agent_name":"Copiloto Comer Fora","run_id":"00000000-0000-4000-8000-00000000run1","session_id":"00000000-0000-4000-8000-0000000sess01","nested_depth":0,"content":"{\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\": \"UNAVAILABLE\"\n  }\n}\n","error_type":"model_provider_error"}
+

@@ -1,0 +1,18 @@
+# dependências e build
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# segredos: nunca versionar
+.env
+.env.local
+.env.*.local
+
+# vercel
+.vercel/
+
+# logs e sistema
+*.log
+.DS_Store

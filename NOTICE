@@ -1,0 +1,15 @@
+comer-fora-web
+==============
+
+Este projeto reaproveita código do repositório público
+Mosfet04/playgroundOrquestrador (https://github.com/Mosfet04/playgroundOrquestrador),
+distribuído sob a licença MIT (texto integral no arquivo LICENSE, com o aviso
+de copyright original: "Copyright (c) 2025 Agno").
+
+Arquivos copiados ou adaptados (cada um traz o cabeçalho de origem):
+  - src/lib/useAIResponseStream.ts   <- src/hooks/useAIResponseStream.tsx (parser do stream)
+  - src/lib/run-stream.ts            <- src/server/orchestrator/runError.ts (classifyRunErrors)
+  - src/server/orchestrator.ts       <- src/server/orchestrator/client.ts (streamOrchestrator)
+  - src/lib/chat-state.ts            <- src/hooks/useAIStreamHandler.tsx (processToolCall e ramos de evento)
+  - src/components/markdown/*        <- src/components/ui/typography/MarkdownRenderer/*
+  - src/lib/safeUrl.ts               <- src/lib/safeUrl.ts

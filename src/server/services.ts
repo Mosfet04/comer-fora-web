@@ -1,0 +1,141 @@
+import 'server-only'
+
+import { createHmac } from 'node:crypto'
+
+import { Ratelimit } from '@upstash/ratelimit'
+import { Redis } from '@upstash/redis'
+
+import {
+  LIMITS,
+  checkChatLimits,
+  type ChatLimits,
+  type DailyCounter,
+  type LimitResult,
+  type WindowLimiter
+} from '@/lib/limits'
+import {
+  MemoryDailyCounter,
+  MemoryFeedbackStore,
+  MemoryWindowLimiter,
+  type FeedbackStore
+} from '@/lib/limits-memory'
+
+import { getServerEnv } from './env'
+import { log } from './log'
+
+const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
+const FEEDBACK_PER_MINUTE = 30
+
+// Um único par de contadores/limitadores por processo. Em `globalThis` para
+// sobreviver ao hot reload do `next dev` (senão cada reload zera o limite).
+interface Services {
+  backend: 'upstash' | 'memory'
+  chat: ChatLimits
+  /** Rede de segurança: usada se o Redis der erro no meio de um pedido. */
+  chatFallback: ChatLimits
+  feedbackLimiter: WindowLimiter
+  feedback: FeedbackStore
+}
+
+const globalForServices = globalThis as unknown as { __comerForaServices?: Services }
+
+const memoryChatLimits = (cap: number): ChatLimits => ({
+  perMinute: new MemoryWindowLimiter(LIMITS.perMinute, MINUTE),
+  perDay: new MemoryWindowLimiter(LIMITS.perDay, DAY),
+  globalDaily: new MemoryDailyCounter(),
+  cap
+})
+
+// Contador do dia no Redis: INCR, e o TTL entra no primeiro incremento do dia.
+class UpstashDailyCounter implements DailyCounter {
+  constructor(private readonly redis: Redis) {}
+
+  async increment(dayKey: string) {
+    const key = `cf:cap:${dayKey}`
+    const total = await this.redis.incr(key)
+    if (total === 1) await this.redis.expire(key, 2 * 24 * 60 * 60)
+    return total
+  }
+}
+
+// Um voto por run (SET NX), depois INCR no contador do tipo. O que fica no
+// Redis é run_id e voto; o texto da pergunta nunca chega até aqui.
+class UpstashFeedbackStore implements FeedbackStore {
+  constructor(private readonly redis: Redis) {}
+
+  async record(runId: string, util: boolean) {
+    const first = await this.redis.set(`cf:feedback:run:${runId}`, util ? '1' : '0', {
+      nx: true,
+      ex: 30 * 24 * 60 * 60
+    })
+    if (first !== 'OK') return { counted: false }
+    await this.redis.incr(util ? 'feedback:util' : 'feedback:nao_util')
+    return { counted: true }
+  }
+}
+
+function build(): Services {
+  const env = getServerEnv()
+  const chatFallback = memoryChatLimits(env.DAILY_GLOBAL_CAP)
+
+  if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
+    const redis = new Redis({
+      url: env.UPSTASH_REDIS_REST_URL,
+      token: env.UPSTASH_REDIS_REST_TOKEN
+    })
+    const limiter = (prefix: string, window: ReturnType<typeof Ratelimit.slidingWindow>) =>
+      new Ratelimit({ redis, limiter: window, prefix, analytics: false, timeout: 2_000 })
+
+    return {
+      backend: 'upstash',
+      chat: {
+        perMinute: limiter('cf:rl:min', Ratelimit.slidingWindow(LIMITS.perMinute, '1 m')),
+        // fixedWindow de 1 dia alinha com o dia UTC (o contador global também).
+        perDay: limiter('cf:rl:day', Ratelimit.fixedWindow(LIMITS.perDay, '1 d')),
+        globalDaily: new UpstashDailyCounter(redis),
+        cap: env.DAILY_GLOBAL_CAP
+      },
+      chatFallback,
+      feedbackLimiter: limiter('cf:rl:fb', Ratelimit.slidingWindow(FEEDBACK_PER_MINUTE, '1 m')),
+      feedback: new UpstashFeedbackStore(redis)
+    }
+  }
+
+  log('warn', 'upstash_not_configured', {
+    backend: 'memory',
+    note: 'Fallback em memoria: so para dev. No Vercel cada instancia teria o seu contador.'
+  })
+  return {
+    backend: 'memory',
+    chat: chatFallback,
+    chatFallback,
+    feedbackLimiter: new MemoryWindowLimiter(FEEDBACK_PER_MINUTE, MINUTE),
+    feedback: new MemoryFeedbackStore()
+  }
+}
+
+export function getServices(): Services {
+  globalForServices.__comerForaServices ??= build()
+  return globalForServices.__comerForaServices
+}
+
+/** Limites do chat; se o Redis falhar, cai para a memória em vez de derrubar o app. */
+export async function checkChat(ipKey: string): Promise<LimitResult> {
+  const { chat, chatFallback, backend } = getServices()
+  try {
+    return await checkChatLimits(ipKey, chat)
+  } catch (error) {
+    if (backend === 'memory') throw error
+    log('error', 'limits_backend_error', { error: error instanceof Error ? error.name : 'unknown' })
+    return checkChatLimits(ipKey, chatFallback)
+  }
+}
+
+/**
+ * Chave do limite por IP: HMAC do IP com a chave do orquestrador como segredo.
+ * O IP cru não vai para o Redis nem para o log (é dado pessoal).
+ */
+export function ipKey(ip: string): string {
+  return createHmac('sha256', getServerEnv().ORQ_RUN_KEY).update(ip).digest('hex').slice(0, 32)
+}
