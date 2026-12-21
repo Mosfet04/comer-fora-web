@@ -8,11 +8,13 @@ import { Redis } from '@upstash/redis'
 import {
   LIMITS,
   checkWithFallback,
+  utcDayKey,
   type ChatLimits,
   type DailyCounter,
   type LimitResult,
   type WindowLimiter
 } from '@/lib/limits'
+import { MemoryErrorCounter, RedisErrorCounter, type ErrorCounter } from '@/lib/error-counter'
 import {
   MemoryDailyCounter,
   MemoryFeedbackStore,
@@ -20,9 +22,10 @@ import {
   type FeedbackStore
 } from '@/lib/limits-memory'
 import { resolveRedisConfig } from '@/lib/redis-config'
-import { classifyBackendFailure } from '@/lib/with-timeout'
+import type { RunErrorKind } from '@/lib/run-error'
+import { classifyBackendFailure, withTimeout } from '@/lib/with-timeout'
 
-import { getServerEnv } from './env'
+import { EnvError, getServerEnv } from './env'
 import { log } from './log'
 
 const MINUTE = 60_000
@@ -44,6 +47,8 @@ interface Services {
   chatFallback: ChatLimits
   feedbackLimiter: WindowLimiter
   feedback: FeedbackStore
+  /** Runs que falharam, por dia e código (`errors:<yyyy-mm-dd>:<codigo>`). */
+  errors: ErrorCounter
 }
 
 const globalForServices = globalThis as unknown as { __comerForaServices?: Services }
@@ -112,7 +117,8 @@ function build(): Services {
       },
       chatFallback,
       feedbackLimiter: limiter('cf:rl:fb', Ratelimit.slidingWindow(FEEDBACK_PER_MINUTE, '1 m')),
-      feedback: new UpstashFeedbackStore(redis)
+      feedback: new UpstashFeedbackStore(redis),
+      errors: new RedisErrorCounter(redis)
     }
   }
 
@@ -126,7 +132,8 @@ function build(): Services {
     chat: chatFallback,
     chatFallback,
     feedbackLimiter: new MemoryWindowLimiter(FEEDBACK_PER_MINUTE, MINUTE),
-    feedback: new MemoryFeedbackStore()
+    feedback: new MemoryFeedbackStore(),
+    errors: new MemoryErrorCounter()
   }
 }
 
@@ -146,6 +153,23 @@ export async function checkChat(ipKey: string): Promise<LimitResult> {
         note: 'Redis indisponivel: limites em memoria nesta instancia'
       })
   })
+}
+
+/**
+ * Soma 1 ao contador de erros do dia (UTC) para o código. Melhor esforço: se o Redis falhar ou
+ * demorar, o erro continua no log `run_error` e aqui só sai um aviso. Nunca lança.
+ */
+export async function recordRunError(code: RunErrorKind, now: number = Date.now()): Promise<void> {
+  try {
+    const { errors, backend } = getServices()
+    await withTimeout(errors.record(utcDayKey(now), code), REDIS_TIMEOUT_MS)
+    log('info', 'run_error_counted', { code, backend })
+  } catch (error) {
+    log('warn', 'error_counter_failed', {
+      code,
+      reason: error instanceof EnvError ? 'env' : classifyBackendFailure(error)
+    })
+  }
 }
 
 /**

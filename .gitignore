@@ -5,12 +5,12 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
-# segredos: nunca versionar
-.env
-.env.local
-.env.*.local
+# segredos: nunca versionar. Tudo que começa com .env fica de fora, menos o modelo sem valores.
+# (a ordem importa: a exceção vem depois da regra)
+.env*
+!.env.example
 
-# vercel
+# vercel (pasta criada pelo `vercel link`)
 .vercel/
 
 # logs e sistema

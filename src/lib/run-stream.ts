@@ -8,6 +8,21 @@
 //  2. Só passam os eventos e campos que a UI usa (lista de permissão); o resto
 //     do payload do agno (messages, instruções, modelo...) fica no servidor.
 //  3. O stream é observado: run_id e desfecho voltam em `onFinish` para o log.
+//  4. Falha de run (RunError, conexão cortada, stream sem fim) vira um `RunErrorDetail` em
+//     `onRunError`: só números e identificadores validados, nunca o texto do erro (run-error.ts).
+
+import {
+  describeException,
+  inspectRunError,
+  phaseOf,
+  safeEventName,
+  safeRunId,
+  type RunErrorDetail,
+  type RunErrorEvent,
+  type RunErrorKind
+} from './run-error'
+
+export type { RunErrorKind }
 
 export type RunOutcome =
   | 'completed'
@@ -23,8 +38,6 @@ export interface RunSummary {
   runId?: string
   outcome: RunOutcome
 }
-
-export type RunErrorKind = 'overloaded' | 'quota' | 'timeout' | 'other'
 
 // Sobrecarga ou limite do provedor: 503 "high demand" / UNAVAILABLE (Gemini),
 // 429 e rate limit (OpenAI/Gemini RESOURCE_EXHAUSTED), 529 overloaded
@@ -78,11 +91,21 @@ export interface RunStreamOptions {
   /** Prazo total do run (AbortSignal.timeout): distingue timeout de queda de rede. */
   deadline: AbortSignal
   onFinish: (summary: RunSummary) => void
+  /** Chamado no máximo uma vez por run que falhou, assim que o erro é visto (sem esperar o fim). */
+  onRunError?: (detail: RunErrorDetail) => void
+  /** O browser saiu: uma conexão cortada depois disso não é falha do run. */
+  clientSignal?: AbortSignal
+  /** Status HTTP da resposta do orquestrador (200 num stream), só para o log do erro. */
+  upstreamStatus?: number
+  /** Quando o pedido chegou ao BFF (ms). Padrão: a criação do stream. */
+  startedAt?: number
+  /** Relógio, injetável nos testes. */
+  now?: () => number
 }
 
 export function createRunStream(
   upstream: ReadableStream<Uint8Array>,
-  { deadline, onFinish }: RunStreamOptions
+  { deadline, onFinish, onRunError, clientSignal, upstreamStatus, startedAt, now = Date.now }: RunStreamOptions
 ): ReadableStream<Uint8Array> {
   const reader = upstream.getReader()
   const decoder = new TextDecoder()
@@ -93,6 +116,43 @@ export function createRunStream(
   let outcome: RunOutcome = 'truncated'
   let sawDelta = false
   let finished = false
+
+  // Contexto do run para o log do erro: só contagens e o nome do último evento.
+  const began = startedAt ?? now()
+  let lastEvent: string | undefined
+  let toolsStarted = 0
+  let toolsCompleted = 0
+  let contentEvents = 0
+  let reported = false
+
+  const track = (event: string) => {
+    lastEvent = safeEventName(event) ?? lastEvent
+    if (event === 'ToolCallStarted') toolsStarted += 1
+    else if (event === 'ToolCallCompleted') toolsCompleted += 1
+  }
+
+  // Uma falha por run: um RunError seguido de conexão cortada não conta duas vezes.
+  const report = (event: RunErrorEvent, code: RunErrorKind, extra: Partial<RunErrorDetail> = {}) => {
+    if (reported) return
+    reported = true
+    try {
+      onRunError?.({
+        event,
+        code,
+        phase: phaseOf(toolsStarted, toolsCompleted),
+        elapsedMs: Math.max(0, now() - began),
+        runId: safeRunId(runId),
+        upstreamStatus,
+        lastEvent,
+        toolsStarted,
+        toolsCompleted,
+        contentEvents,
+        ...extra
+      })
+    } catch {
+      // observabilidade nunca derruba o stream
+    }
+  }
 
   const finish = () => {
     if (finished) return
@@ -118,7 +178,10 @@ export function createRunStream(
     const eventLine = block.split('\n').find((line) => line.startsWith('event:'))
     const event =
       typeof data.event === 'string' ? data.event : eventLine?.slice('event:'.length).trim()
-    if (!event || !FORWARDED_EVENTS.has(event)) return null
+    if (!event) return null
+    // O RunError é o evento que estamos explicando: o contexto dele é o do evento anterior.
+    if (event !== 'RunError') track(event)
+    if (!FORWARDED_EVENTS.has(event)) return null
 
     if (!runId && typeof data.run_id === 'string') runId = data.run_id
     const base = { event, run_id: data.run_id, session_id: data.session_id, created_at: data.created_at }
@@ -127,6 +190,7 @@ export function createRunStream(
       case 'RunContent':
         if (typeof data.content !== 'string') return null // delta sem texto (ex.: só raciocínio)
         sawDelta = true
+        contentEvents += 1
         return frame({ ...base, content: data.content })
       case 'RunCompleted':
         outcome = 'completed'
@@ -141,6 +205,7 @@ export function createRunStream(
       case 'RunError': {
         const kind = classifyRunError(data.content)
         outcome = kind === 'overloaded' ? 'overloaded' : kind === 'quota' ? 'quota' : 'error'
+        report('RunError', kind, inspectRunError(data))
         return frame({ ...base, error: { kind } })
       }
       case 'ToolCallStarted':
@@ -161,6 +226,8 @@ export function createRunStream(
             pending = ''
             const out = rest ? handleBlock(rest) : null
             if (out) controller.enqueue(encoder.encode(out))
+            // Acabou sem RunCompleted, RunError nem RunCancelled: resposta cortada sem explicação.
+            if (outcome === 'truncated') report('stream_closed', 'other')
             finish()
             controller.close()
             return
@@ -177,11 +244,22 @@ export function createRunStream(
             return
           }
         }
-      } catch {
+      } catch (error) {
+        // O browser saiu (o abort dele corta o fetch): ninguém para avisar, e não é falha do run.
+        if (clientSignal?.aborted && !deadline.aborted) {
+          if (outcome === 'truncated') outcome = 'aborted'
+          finish()
+          controller.close()
+          return
+        }
         // Prazo estourado ou conexão cortada no meio: fecha com um erro
         // classificado, que a UI mostra com o botão Reenviar.
         const timedOut = deadline.aborted
-        if (outcome === 'truncated') outcome = timedOut ? 'timeout' : 'error'
+        // Só conta como falha do run se nenhum evento terminal chegou antes do corte.
+        if (outcome === 'truncated') {
+          outcome = timedOut ? 'timeout' : 'error'
+          report('stream_exception', timedOut ? 'timeout' : 'other', describeException(error))
+        }
         controller.enqueue(
           encoder.encode(
             frame({ event: 'RunError', run_id: runId, error: { kind: timedOut ? 'timeout' : 'other' } })

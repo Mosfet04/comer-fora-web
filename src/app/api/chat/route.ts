@@ -1,12 +1,14 @@
-import { NextResponse, type NextRequest } from 'next/server'
+import { NextResponse, after, type NextRequest } from 'next/server'
 
 import { clientIp, isCrossSite } from '@/lib/request'
+import { httpRunError, type RunErrorDetail } from '@/lib/run-error'
 import { createRunStream } from '@/lib/run-stream'
 import { MAX_BODY_BYTES, chatBodySchema } from '@/lib/schemas'
 import { EnvError } from '@/server/env'
 import { log } from '@/server/log'
 import { UPSTREAM_TIMEOUT_MS, startRun, type UpstreamFailure } from '@/server/orchestrator'
-import { checkChat, ipKey } from '@/server/services'
+import { logRunError } from '@/server/run-errors'
+import { checkChat, ipKey, recordRunError } from '@/server/services'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -94,14 +96,42 @@ export async function POST(request: NextRequest) {
     signal
   )
   if (!result.ok) {
+    const failed = httpRunError({
+      status: result.status,
+      timedOut: result.failure === 'timeout',
+      elapsedMs: Date.now() - started,
+      errorClass: result.errorClass,
+      errorCode: result.errorCode
+    })
+    logRunError(failed)
+    after(() => recordRunError(failed.code))
     const { status, error } = FAILURE_RESPONSE[result.failure]
     done(status, `upstream_${result.failure}`, result.status ? { upstream_status: result.status } : {})
     return json(status, { error })
   }
 
+  // Uma falha do run (RunError, conexão cortada, stream sem fim) é logada na hora e contada depois
+  // da resposta, em `after`: o Vercel pode congelar a função assim que o stream fecha, e um INCR
+  // solto no ar se perderia. `settle` libera o `after` no fim do stream, com ou sem erro.
+  let settle: (error?: RunErrorDetail) => void = () => {}
+  const outcomeOfRun = new Promise<RunErrorDetail | undefined>((resolve) => {
+    settle = resolve
+  })
+  after(async () => {
+    const error = await outcomeOfRun
+    if (error) await recordRunError(error.code)
+  })
+
   const stream = createRunStream(result.body, {
     deadline,
-    onFinish: ({ runId, outcome }) =>
+    clientSignal: request.signal,
+    upstreamStatus: result.status,
+    startedAt: started,
+    onRunError: (detail) => {
+      logRunError(detail)
+      settle(detail)
+    },
+    onFinish: ({ runId, outcome }) => {
       log('info', 'chat', {
         status: 200,
         reason: 'stream_end',
@@ -110,6 +140,8 @@ export async function POST(request: NextRequest) {
         latency_ms: Date.now() - started,
         msg_len: messageLength
       })
+      settle(undefined)
+    }
   })
 
   return new Response(stream, {

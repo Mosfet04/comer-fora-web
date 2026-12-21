@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { describeException, type RunErrorDetail } from '@/lib/run-error'
+
 import { getServerEnv } from './env'
 import { log } from './log'
 
@@ -18,8 +20,9 @@ export type UpstreamFailure =
   | 'rejected' // 404/422/outros 4xx: pedido que o orquestrador recusou
 
 export type StartRunResult =
-  | { ok: true; body: ReadableStream<Uint8Array> }
-  | { ok: false; failure: UpstreamFailure; status?: number }
+  | { ok: true; body: ReadableStream<Uint8Array>; status: number }
+  // `errorClass`/`errorCode`: só nome da classe e código de sistema da falha de rede (nunca a mensagem).
+  | ({ ok: false; failure: UpstreamFailure; status?: number } & Pick<RunErrorDetail, 'errorClass' | 'errorCode'>)
 
 export interface RunInput {
   message: string
@@ -56,11 +59,10 @@ export async function startRun(input: RunInput, signal: AbortSignal): Promise<St
     })
   } catch (error) {
     const timeout = error instanceof Error && error.name === 'TimeoutError'
-    // Só o nome do erro: a mensagem de rede cita o host interno.
-    log('warn', 'upstream_fetch_failed', {
-      error: error instanceof Error ? error.name : 'unknown'
-    })
-    return { ok: false, failure: timeout ? 'timeout' : 'unavailable' }
+    // Só o nome da classe e o código de sistema: a mensagem de rede cita o host interno.
+    const { errorClass, errorCode } = describeException(error)
+    log('warn', 'upstream_fetch_failed', { error: errorClass ?? 'unknown', error_code: errorCode })
+    return { ok: false, failure: timeout ? 'timeout' : 'unavailable', errorClass, errorCode }
   }
 
   if (!response.ok) {
@@ -70,5 +72,5 @@ export async function startRun(input: RunInput, signal: AbortSignal): Promise<St
     return { ok: false, failure, status: response.status }
   }
   if (!response.body) return { ok: false, failure: 'unavailable', status: response.status }
-  return { ok: true, body: response.body }
+  return { ok: true, body: response.body, status: response.status }
 }

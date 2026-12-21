@@ -19,7 +19,7 @@ pública e o BFF que fica entre o browser e o orquestrador.
 | Feedback 👍/👎 (`/api/feedback`) | feito, testado |
 | Chips de fonte e selo "Fora da base" | feito, a partir do resultado real das tools (runs gravados em `tests/fixtures/run-*.sse`); ver "Fontes e cobertura" em Decisões |
 | Teste contra o orquestrador real | feito: runs completos com tool call, simulação, conflito de versões, `cobertura: "baixa"` e `RunError` real, todos gravados como fixtures |
-| Deploy no Vercel | feito: https://comer-fora-web.vercel.app (limites **em memória** até configurar o Upstash) |
+| Deploy no Vercel | feito: https://comer-fora-web.vercel.app (limites e contadores no Redis do Upstash, lido do par `KV_REST_API_*` que a integração do Vercel injeta) |
 | `/avaliacao` | adiada por decisão do autor |
 
 ## Rodar local
@@ -68,9 +68,10 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
 - **Erros:** o BFF nunca repassa texto do backend. Sobrecarga do provedor
   chega de duas formas (HTTP 5xx do orquestrador, ou `RunError` dentro de um
   HTTP 200) e as duas viram a mesma mensagem com o botão **Reenviar**.
-- **Logs:** uma linha JSON por pedido com `run_id`, status, latência e tamanho
-  da mensagem. O logger só aceita valores escalares, de propósito. Nunca o
-  texto, nunca o IP.
+- **Logs:** uma linha JSON por pedido (`chat`) com `run_id`, status, latência e
+  tamanho da mensagem, mais uma linha `run_error` quando o run falha (ver
+  "Falhas de run" em Decisões). O logger só aceita valores escalares, de
+  propósito. Nunca o texto, nunca o IP.
 - **Anonimato:** `user_id` é um UUID gerado no browser (localStorage). O IP vira
   um HMAC antes de ir ao Redis.
 
@@ -119,6 +120,37 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
   - Limite conhecido: pergunta sem relação com o Comer Fora (ex.: a Copa de 1994)
     o agente recusa **sem chamar tool**. Sem resultado não há `cobertura` para
     ler, então não aparece selo nem chip; só o texto "não sei".
+- **Falhas de run** (`src/lib/run-error.ts`). Todo run que falha gera uma linha
+  `run_error` no log e soma 1 no contador do dia.
+  - Contam: `RunError` do orquestrador (que chega dentro de um HTTP 200),
+    conexão cortada ou prazo estourado no meio do stream, stream que fechou sem
+    `RunCompleted`, resposta não-2xx e fetch sem resposta. Não contam: o browser
+    sair e o 429 do nosso próprio limite.
+  - Campos do log: `run_id`; `event` (o que revelou a falha: `RunError`,
+    `stream_exception`, `stream_closed`, `http_status`, `fetch_failed`); `code`
+    (`overloaded`, `quota`, `timeout`, `other`); `phase` (`before_stream`,
+    `before_tool`, `in_tool`, `after_tool`); `latency_ms` até o erro;
+    `upstream_status` (HTTP do orquestrador, 200 num `RunError`);
+    `provider_code` e `provider_status` (ex.: 503 e `UNAVAILABLE`, lidos de dentro
+    do erro do provedor); `error_type`, `error_class` e `error_code`;
+    `content_len`; `last_event`; `tools_started`, `tools_completed` e
+    `content_events` (maior que 0 quer dizer que o erro veio no meio da resposta).
+  - **Nunca o texto.** Cada campo é um número num intervalo, um item de lista
+    fechada ou um identificador só de letras e `_`. Mensagem, URL, host ou chave
+    que o provedor ecoe não cabem nesses formatos e são descartados.
+    `tests/chat-route-observability.test.ts` chama a rota com as fixtures reais e
+    falha se a pergunta, o texto do erro, o IP, a chave ou o host aparecerem em
+    qualquer linha do log.
+  - **Contador:** `errors:<yyyy-mm-dd>:<codigo>` no Redis (dia UTC, `INCR`, sem
+    TTL: são no máximo 4 chaves por dia). É gravado depois da resposta, em
+    `after()`, porque o Vercel pode congelar a função assim que o stream fecha.
+    Se o Redis falhar, sai um aviso `error_counter_failed` e a linha `run_error`
+    continua sendo o registro. Sem Redis o contador fica em memória, por instância.
+  - **Taxa de erro:** os pedidos do dia estão em `cf:cap:<yyyy-mm-dd>` (cada
+    pedido que passou do limite por IP, inclusive os barrados pelo teto global,
+    se houve), mas essa chave **expira em 48 h**, enquanto `errors:*` não
+    expira. Para uma taxa que dure, anote o total do dia antes de ele sumir ou
+    acrescente um contador sem TTL antes da chamada ao orquestrador.
 - **Sem indexação** (`noindex`): são regras fictícias.
 
 ## Deploy no Vercel
