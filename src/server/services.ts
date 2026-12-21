@@ -14,7 +14,14 @@ import {
   type LimitResult,
   type WindowLimiter
 } from '@/lib/limits'
-import { MemoryErrorCounter, RedisErrorCounter, type ErrorCounter } from '@/lib/error-counter'
+import {
+  MemoryErrorCounter,
+  MemoryRunsCounter,
+  RedisErrorCounter,
+  RedisRunsCounter,
+  type ErrorCounter,
+  type RunsCounter
+} from '@/lib/error-counter'
 import {
   MemoryDailyCounter,
   MemoryFeedbackStore,
@@ -49,6 +56,8 @@ interface Services {
   feedback: FeedbackStore
   /** Runs que falharam, por dia e código (`errors:<yyyy-mm-dd>:<codigo>`). */
   errors: ErrorCounter
+  /** Pedidos que chamaram o orquestrador, por dia (`runs:<yyyy-mm-dd>`): o denominador da taxa. */
+  runs: RunsCounter
 }
 
 const globalForServices = globalThis as unknown as { __comerForaServices?: Services }
@@ -118,7 +127,8 @@ function build(): Services {
       chatFallback,
       feedbackLimiter: limiter('cf:rl:fb', Ratelimit.slidingWindow(FEEDBACK_PER_MINUTE, '1 m')),
       feedback: new UpstashFeedbackStore(redis),
-      errors: new RedisErrorCounter(redis)
+      errors: new RedisErrorCounter(redis),
+      runs: new RedisRunsCounter(redis)
     }
   }
 
@@ -133,7 +143,8 @@ function build(): Services {
     chatFallback,
     feedbackLimiter: new MemoryWindowLimiter(FEEDBACK_PER_MINUTE, MINUTE),
     feedback: new MemoryFeedbackStore(),
-    errors: new MemoryErrorCounter()
+    errors: new MemoryErrorCounter(),
+    runs: new MemoryRunsCounter()
   }
 }
 
@@ -162,13 +173,28 @@ export async function checkChat(ipKey: string): Promise<LimitResult> {
 export async function recordRunError(code: RunErrorKind, now: number = Date.now()): Promise<void> {
   try {
     const { errors, backend } = getServices()
-    await withTimeout(errors.record(utcDayKey(now), code), REDIS_TIMEOUT_MS)
-    log('info', 'run_error_counted', { code, backend })
+    const total = await withTimeout(errors.record(utcDayKey(now), code), REDIS_TIMEOUT_MS)
+    log('info', 'run_error_counted', { code, backend, total })
   } catch (error) {
     log('warn', 'error_counter_failed', {
       code,
       reason: error instanceof EnvError ? 'env' : classifyBackendFailure(error)
     })
+  }
+}
+
+/**
+ * Soma 1 ao contador de pedidos do dia (UTC): o denominador da taxa de erro. Mesmas regras do
+ * contador de erros: melhor esforço, com prazo, e nunca lança. Se falhar, o dia fica com um pedido
+ * a menos e o aviso `run_counter_failed` diz por quê.
+ */
+export async function recordRun(now: number = Date.now()): Promise<void> {
+  try {
+    const { runs, backend } = getServices()
+    const total = await withTimeout(runs.record(utcDayKey(now)), REDIS_TIMEOUT_MS)
+    log('info', 'run_counted', { backend, total })
+  } catch (error) {
+    log('warn', 'run_counter_failed', { reason: error instanceof EnvError ? 'env' : classifyBackendFailure(error) })
   }
 }
 

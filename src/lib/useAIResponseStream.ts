@@ -99,6 +99,9 @@ const rateLimitSchema = z.object({
   retry_after: z.number().optional().catch(undefined)
 })
 
+// Falha do orquestrador: o BFF diz o código da falha (o mesmo que ele conta em `errors:<dia>:<codigo>`).
+const upstreamFailureSchema = z.object({ kind: z.enum(['overloaded', 'quota', 'timeout', 'other']) })
+
 /** Erro de HTTP do /api/chat -> o que a UI mostra. Nunca repassa texto do backend. */
 export async function classifyHttpFailure(response: Response): Promise<ChatError> {
   const { status } = response
@@ -110,9 +113,13 @@ export async function classifyHttpFailure(response: Response): Promise<ChatError
     if (scope === 'global') return { kind: 'global_limit' }
     return { kind: 'rate_limited', retryAfter }
   }
+  if (status === 400 || status === 413) return { kind: 'invalid' }
+  // O código do BFF manda: um 500 do orquestrador chega como 503, mas é `other` ("indisponível"), não
+  // sobrecarga. Só sem ele (erro da plataforma, que não passa pelo nosso código) vale o status.
+  const upstream = upstreamFailureSchema.safeParse(await response.json().catch(() => null))
+  if (upstream.success) return { kind: upstream.data.kind }
   if (status === 504) return { kind: 'timeout' }
   if (status === 502 || status === 503) return { kind: 'overloaded' }
-  if (status === 400 || status === 413) return { kind: 'invalid' }
   return { kind: 'other' }
 }
 

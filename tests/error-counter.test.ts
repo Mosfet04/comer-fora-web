@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { MemoryErrorCounter, RedisErrorCounter, errorCounterKey } from '@/lib/error-counter'
+import {
+  MemoryErrorCounter,
+  MemoryRunsCounter,
+  RedisErrorCounter,
+  RedisRunsCounter,
+  errorCounterKey,
+  runsCounterKey
+} from '@/lib/error-counter'
 import { RUN_ERROR_KINDS, type RunErrorKind } from '@/lib/run-error'
 
 describe('errorCounterKey', () => {
@@ -18,10 +25,16 @@ describe('errorCounterKey', () => {
   })
 })
 
+describe('runsCounterKey', () => {
+  it('formato runs:<yyyy-mm-dd>', () => {
+    expect(runsCounterKey('2026-12-21')).toBe('runs:2026-12-21')
+  })
+})
+
 describe('RedisErrorCounter', () => {
-  it('um INCR na chave do dia e do código, sem TTL (o histórico alimenta o slide)', async () => {
-    const redis = { incr: vi.fn(async () => 1) }
-    await new RedisErrorCounter(redis).record('2026-12-21', 'overloaded')
+  it('um INCR na chave do dia e do código, sem TTL (o histórico alimenta o slide), e devolve o total', async () => {
+    const redis = { incr: vi.fn(async () => 7) }
+    await expect(new RedisErrorCounter(redis).record('2026-12-21', 'overloaded')).resolves.toBe(7)
     expect(redis.incr).toHaveBeenCalledOnce()
     expect(redis.incr).toHaveBeenCalledWith('errors:2026-12-21:overloaded')
     expect(Object.keys(redis)).toEqual(['incr']) // nada de expire
@@ -33,11 +46,26 @@ describe('RedisErrorCounter', () => {
   })
 })
 
-describe('MemoryErrorCounter', () => {
-  it('conta por dia e por código', async () => {
+describe('RedisRunsCounter', () => {
+  it('um INCR em runs:<dia>, sem TTL (o denominador não pode sumir como o cf:cap), e devolve o total', async () => {
+    const redis = { incr: vi.fn(async () => 42) }
+    await expect(new RedisRunsCounter(redis).record('2026-12-21')).resolves.toBe(42)
+    expect(redis.incr).toHaveBeenCalledOnce()
+    expect(redis.incr).toHaveBeenCalledWith('runs:2026-12-21')
+    expect(Object.keys(redis)).toEqual(['incr']) // nada de expire
+  })
+
+  it('propaga a falha do Redis (recordRun captura)', async () => {
+    const redis = { incr: vi.fn(async () => Promise.reject(new Error('boom'))) }
+    await expect(new RedisRunsCounter(redis).record('2026-12-21')).rejects.toThrow('boom')
+  })
+})
+
+describe('contadores em memória', () => {
+  it('erros: por dia e por código, devolvendo o total', async () => {
     const counter = new MemoryErrorCounter()
-    await counter.record('2026-12-21', 'quota')
-    await counter.record('2026-12-21', 'quota')
+    expect(await counter.record('2026-12-21', 'quota')).toBe(1)
+    expect(await counter.record('2026-12-21', 'quota')).toBe(2)
     await counter.record('2026-12-21', 'timeout')
     await counter.record('2026-12-22', 'quota')
     expect(counter.snapshot()).toEqual({
@@ -45,5 +73,13 @@ describe('MemoryErrorCounter', () => {
       'errors:2026-12-21:timeout': 1,
       'errors:2026-12-22:quota': 1
     })
+  })
+
+  it('pedidos: por dia', async () => {
+    const counter = new MemoryRunsCounter()
+    expect(await counter.record('2026-12-21')).toBe(1)
+    expect(await counter.record('2026-12-21')).toBe(2)
+    expect(await counter.record('2026-12-22')).toBe(1)
+    expect(counter.snapshot()).toEqual({ 'runs:2026-12-21': 2, 'runs:2026-12-22': 1 })
   })
 })

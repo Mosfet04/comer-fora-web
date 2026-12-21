@@ -66,8 +66,10 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
   (`src/lib/useAIResponseStream.ts`) é o do playground, que extrai objetos JSON
   completos do buffer.
 - **Erros:** o BFF nunca repassa texto do backend. Sobrecarga do provedor
-  chega de duas formas (HTTP 5xx do orquestrador, ou `RunError` dentro de um
-  HTTP 200) e as duas viram a mesma mensagem com o botão **Reenviar**.
+  chega de duas formas (HTTP 429/502/503 do orquestrador, ou `RunError` dentro
+  de um HTTP 200) e as duas viram a mesma mensagem com o botão **Reenviar**.
+  Um HTTP 500 do orquestrador não é sobrecarga: a UI mostra "indisponível" (ver
+  "Falhas de run" em Decisões).
 - **Logs:** uma linha JSON por pedido (`chat`) com `run_id`, status, latência e
   tamanho da mensagem, mais uma linha `run_error` quando o run falha (ver
   "Falhas de run" em Decisões). O logger só aceita valores escalares, de
@@ -146,11 +148,19 @@ browser ──POST /api/chat──▶ BFF (Next, nodejs) ──multipart + Beare
     `after()`, porque o Vercel pode congelar a função assim que o stream fecha.
     Se o Redis falhar, sai um aviso `error_counter_failed` e a linha `run_error`
     continua sendo o registro. Sem Redis o contador fica em memória, por instância.
-  - **Taxa de erro:** os pedidos do dia estão em `cf:cap:<yyyy-mm-dd>` (cada
-    pedido que passou do limite por IP, inclusive os barrados pelo teto global,
-    se houve), mas essa chave **expira em 48 h**, enquanto `errors:*` não
-    expira. Para uma taxa que dure, anote o total do dia antes de ele sumir ou
-    acrescente um contador sem TTL antes da chamada ao orquestrador.
+  - **Taxa de erro do dia** = soma de `errors:<yyyy-mm-dd>:*` ÷ `runs:<yyyy-mm-dd>`.
+    `runs:<dia>` (`INCR`, sem TTL) conta cada pedido que chega a chamar o
+    orquestrador, com sucesso ou com erro: quem foi barrado antes (corpo
+    inválido, limite por IP, teto global) fica de fora, como o contador de erros
+    também deixa. É gravado em `after()`, igual ao de erros. Não dá para usar
+    `cf:cap:<dia>` de denominador: ele expira em 48 h. Se o Redis falhar, sai o
+    aviso `run_counter_failed` e o dia fica com um pedido a menos.
+  - **A mensagem da UI sai do código contado.** Nas falhas antes do stream o BFF
+    devolve no corpo o mesmo `kind` que vai para `errors:<dia>:<codigo>`, e o
+    navegador escolhe o texto por ele: `overloaded` = "sobrecarregado",
+    `timeout` = "demorou mais", `other` = "indisponível" (HTTP 500 do
+    orquestrador, rede fora, chave recusada). Sem esse corpo (erro da própria
+    plataforma) vale o status HTTP.
 - **Sem indexação** (`noindex`): são regras fictícias.
 
 ## Deploy no Vercel

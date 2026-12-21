@@ -22,7 +22,7 @@ export interface RunChunk {
 }
 
 export type ChatErrorKind =
-  | 'overloaded' // 5xx / 503 do provedor: "sobrecarregado" + Reenviar
+  | 'overloaded' // 429/502/503/529 do provedor ou do orquestrador: "sobrecarregado" + Reenviar
   | 'timeout'
   | 'quota' // cota diária do provedor de LLM esgotada: não adianta tentar de novo
   | 'rate_limited' // 10/min por IP
@@ -31,7 +31,7 @@ export type ChatErrorKind =
   | 'invalid'
   | 'network'
   | 'interrupted' // o stream acabou sem RunCompleted
-  | 'other'
+  | 'other' // o resto (HTTP 500 do orquestrador, rede, chave...): "indisponível". Mesmo código do contador
 
 export interface ChatError {
   kind: ChatErrorKind

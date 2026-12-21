@@ -8,7 +8,7 @@ import { EnvError } from '@/server/env'
 import { log } from '@/server/log'
 import { UPSTREAM_TIMEOUT_MS, startRun, type UpstreamFailure } from '@/server/orchestrator'
 import { logRunError } from '@/server/run-errors'
-import { checkChat, ipKey, recordRunError } from '@/server/services'
+import { checkChat, ipKey, recordRun, recordRunError } from '@/server/services'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -19,8 +19,9 @@ export const maxDuration = 90
 const json = (status: number, body: Record<string, unknown>, headers: HeadersInit = {}) =>
   NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
 
-// Status que o browser enxerga: 502/503/504 = o modelo não atendeu agora
-// ("sobrecarregado" + Reenviar); 500 = problema nosso, sem detalhe.
+// Status HTTP da resposta. A mensagem que a UI mostra vem do `kind` do corpo (ver mais abaixo), não
+// do status: um 500 do orquestrador chega aqui como 503 e a UI mostra "indisponível", não "sobrecarregado".
+// 500 = problema nosso, sem detalhe.
 const FAILURE_RESPONSE: Record<UpstreamFailure, { status: number; error: string }> = {
   unavailable: { status: 503, error: 'upstream_unavailable' },
   timeout: { status: 504, error: 'upstream_timeout' },
@@ -89,6 +90,9 @@ export async function POST(request: NextRequest) {
   }
 
   // 3) Run no orquestrador, com prazo total de 60 s e abort do browser.
+  // O pedido entra no denominador da taxa de erro (`runs:<dia>`) antes da chamada, seja qual for o
+  // desfecho. Roda em `after` para não somar latência e para ter o mesmo destino do contador de erros.
+  after(() => recordRun())
   const deadline = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
   const signal = AbortSignal.any([request.signal, deadline])
   const result = await startRun(
@@ -107,7 +111,9 @@ export async function POST(request: NextRequest) {
     after(() => recordRunError(failed.code))
     const { status, error } = FAILURE_RESPONSE[result.failure]
     done(status, `upstream_${result.failure}`, result.status ? { upstream_status: result.status } : {})
-    return json(status, { error })
+    // `kind` é o MESMO código que vai para `errors:<dia>:<codigo>`: a UI escolhe a mensagem por ele,
+    // então o que o usuário lê e o que o slide conta não divergem.
+    return json(status, { error, kind: failed.code })
   }
 
   // Uma falha do run (RunError, conexão cortada, stream sem fim) é logada na hora e contada depois

@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MemoryErrorCounter } from '@/lib/error-counter'
+import { MemoryErrorCounter, MemoryRunsCounter } from '@/lib/error-counter'
+import { classifyHttpFailure } from '@/lib/useAIResponseStream'
 
 import { collect, events, fixture } from './helpers/pipeline'
 
@@ -27,6 +28,7 @@ const ORQ_HOST = 'orq-sentinela.interno.invalid'
 
 let POST: (request: NextRequest) => Promise<Response>
 let errorCounter: MemoryErrorCounter
+let runsCounter: MemoryRunsCounter
 
 const logs: string[] = []
 let ipSeed = 0
@@ -48,6 +50,7 @@ beforeAll(async () => {
   ;({ POST } = await import('@/app/api/chat/route'))
   const { getServices } = await import('@/server/services')
   errorCounter = getServices().errors as MemoryErrorCounter
+  runsCounter = getServices().runs as MemoryRunsCounter
 })
 
 afterAll(() => {
@@ -78,14 +81,16 @@ async function ask() {
     body: JSON.stringify({ message: MESSAGE, session_id: crypto.randomUUID(), user_id: crypto.randomUUID() })
   })
   const response = await POST(request)
+  const forBrowser = response.clone() // o que o navegador lê, antes de o corpo ser consumido
   const body = response.body ? await collect(response.body) : ''
-  await Promise.all(afterTasks) // o contador roda em `after`
-  return { response, body }
+  await Promise.all(afterTasks) // os contadores rodam em `after`
+  return { response, body, forBrowser }
 }
 
 const logLines = () => logs.map((line) => JSON.parse(line) as Record<string, unknown>)
 const runErrors = () => logLines().filter((line) => line.evt === 'run_error')
 const counted = () => errorCounter.snapshot()
+const runsToday = () => Object.values(runsCounter.snapshot()).reduce((sum, n) => sum + n, 0)
 const countFor = (code: string) =>
   Object.entries(counted())
     .filter(([key]) => key.endsWith(`:${code}`))
@@ -284,5 +289,118 @@ describe('o contador não interfere no chat', () => {
     } finally {
       errorCounter.record = original
     }
+  })
+})
+
+describe('denominador da taxa de erro: runs:<dia>', () => {
+  it('todo pedido que chama o orquestrador soma 1, com sucesso ou com erro', async () => {
+    const before = runsToday()
+    for (const answer of [
+      () => sseResponse(fixture('run-regras-duas-chamadas.sse')), // completa
+      () => sseResponse(fixture('run-error-503-alta-demanda.sse')), // RunError no stream
+      () => new Response('x', { status: 500 }) // falha antes do stream
+    ]) {
+      stubOrchestrator(answer)
+      await ask()
+    }
+    expect(runsToday() - before).toBe(3)
+    // O numerador sai da mesma população: nenhum erro a mais que pedidos.
+    const dayKey = Object.keys(runsCounter.snapshot())[0]
+    expect(dayKey).toMatch(/^runs:\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('o log mostra o total do dia (prova de que o INCR chegou) e nada além de números', async () => {
+    stubOrchestrator(() => sseResponse(fixture('run-sem-tool.sse')))
+    await ask()
+    const line = logLines().find((l) => l.evt === 'run_counted')
+    expect(line).toMatchObject({ level: 'info', backend: 'memory', total: runsToday() })
+    expectNoLeaks()
+  })
+
+  it('pedido barrado antes do orquestrador (corpo inválido) não entra no denominador', async () => {
+    stubOrchestrator(() => sseResponse(fixture('run-sem-tool.sse')))
+    const before = runsToday()
+    const request = new NextRequest('http://localhost:3000/api/chat', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.250' },
+      body: JSON.stringify({ message: '   ', session_id: crypto.randomUUID(), user_id: crypto.randomUUID() })
+    })
+    expect((await POST(request)).status).toBe(400)
+    await Promise.all(afterTasks)
+    expect(runsToday() - before).toBe(0)
+  })
+
+  it('se o contador falhar, o chat responde igual e só sai um aviso (sem texto do erro)', async () => {
+    const original = runsCounter.record.bind(runsCounter)
+    runsCounter.record = async () => {
+      throw new Error(`redis https://${ORQ_HOST} token=SEGREDO-REDIS`)
+    }
+    try {
+      stubOrchestrator(() => sseResponse(fixture('run-sem-tool.sse')))
+      const { response, body } = await ask()
+
+      expect(response.status).toBe(200)
+      expect(events(body).at(-1)).toMatchObject({ event: 'RunCompleted' })
+      const failed = logLines().find((l) => l.evt === 'run_counter_failed')
+      expect(failed).toMatchObject({ level: 'warn' })
+      // Só um código da lista fechada, nunca a mensagem do erro.
+      expect(['timeout', 'auth', 'network', 'other']).toContain(failed?.reason)
+      expectNoLeaks(['SEGREDO-REDIS'])
+    } finally {
+      runsCounter.record = original
+    }
+  })
+})
+
+describe('o que o usuário lê bate com o código que o slide conta', () => {
+  // Cada falha do orquestrador: o código contado em errors:<dia>:<codigo> e a mensagem escolhida pela UI
+  // têm de ser o mesmo. `other` é "indisponível"; só `overloaded` é "sobrecarregado".
+  it.each([
+    ['HTTP 500', () => new Response('erro interno', { status: 500 }), 503, 'other'],
+    ['HTTP 503', () => new Response('x', { status: 503 }), 503, 'overloaded'],
+    ['HTTP 502', () => new Response('x', { status: 502 }), 503, 'overloaded'],
+    ['HTTP 429', () => new Response('x', { status: 429 }), 503, 'overloaded'],
+    ['HTTP 504', () => new Response('x', { status: 504 }), 504, 'timeout'],
+    ['HTTP 401 (nossa chave não vale)', () => new Response('x', { status: 401 }), 500, 'other'],
+    ['HTTP 404', () => new Response('x', { status: 404 }), 500, 'other'],
+    [
+      'rede fora',
+      () => {
+        throw new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ECONNREFUSED' }) })
+      },
+      503,
+      'other'
+    ],
+    [
+      'prazo antes dos cabeçalhos',
+      () => {
+        throw new DOMException('timeout', 'TimeoutError')
+      },
+      504,
+      'timeout'
+    ]
+  ] as const)('%s', async (_label, answer, httpStatus, code) => {
+    stubOrchestrator(answer)
+    const before = countFor(code)
+
+    const { response, forBrowser } = await ask()
+
+    expect(response.status).toBe(httpStatus)
+    expect((await forBrowser.clone().json()).kind).toBe(code) // o corpo leva o código
+    expect(await classifyHttpFailure(forBrowser)).toEqual({ kind: code }) // a UI usa o código
+    expect(countFor(code) - before).toBe(1) // e é este o código contado
+  })
+
+  it('erro da plataforma, sem o nosso corpo: vale o status (504 = demorou, 502/503 = sobrecarga)', async () => {
+    expect(await classifyHttpFailure(new Response('<html>', { status: 504 }))).toEqual({ kind: 'timeout' })
+    expect(await classifyHttpFailure(new Response('<html>', { status: 502 }))).toEqual({ kind: 'overloaded' })
+    expect(await classifyHttpFailure(new Response('', { status: 500 }))).toEqual({ kind: 'other' })
+  })
+
+  it('um corpo com kind inventado não vira mensagem: cai no status', async () => {
+    const forged = (kind: string, status: number) =>
+      new Response(JSON.stringify({ error: 'x', kind }), { status })
+    expect(await classifyHttpFailure(forged('<script>', 503))).toEqual({ kind: 'overloaded' })
+    expect(await classifyHttpFailure(forged('daily_limit', 500))).toEqual({ kind: 'other' })
   })
 })

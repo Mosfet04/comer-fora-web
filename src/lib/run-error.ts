@@ -171,8 +171,8 @@ export const phaseOf = (toolsStarted: number, toolsCompleted: number): RunErrorP
 
 /**
  * Código da falha quando o orquestrador nem chegou a abrir o stream. 429/502/503/529 = o modelo ou o
- * orquestrador não deu conta agora (o mesmo "sobrecarregado" que a UI mostra); 401/403 e o resto
- * contam como `other` porque não passam sozinhos.
+ * orquestrador não deu conta agora (a UI mostra "sobrecarregado"); 500, 401/403 e o resto contam
+ * como `other` (a UI mostra "indisponível"): a mensagem sai deste mesmo código, via `kind` no corpo.
  */
 export function classifyUpstreamStatus(status: number | undefined, timedOut: boolean): RunErrorKind {
   if (timedOut || status === 408 || status === 504) return 'timeout'

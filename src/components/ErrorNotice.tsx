@@ -13,7 +13,7 @@ const MESSAGES: Record<ChatErrorKind, (error: ChatError) => string> = {
   invalid: () => 'Não consegui enviar essa mensagem. Use até 1000 caracteres e tente de novo.',
   network: () => 'Sem conexão com o servidor. Confira sua internet e tente de novo.',
   interrupted: () => 'A resposta foi interrompida. Tente de novo.',
-  other: () => 'Algo deu errado do nosso lado. Tente de novo em instantes.'
+  other: () => 'O copiloto está indisponível agora. Tente de novo em instantes.'
 }
 
 // Reenviar não adianta enquanto o limite do dia vale.
