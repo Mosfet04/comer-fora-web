@@ -19,6 +19,7 @@ import {
   MemoryWindowLimiter,
   type FeedbackStore
 } from '@/lib/limits-memory'
+import { resolveRedisConfig } from '@/lib/redis-config'
 
 import { getServerEnv } from './env'
 import { log } from './log'
@@ -79,11 +80,10 @@ function build(): Services {
   const env = getServerEnv()
   const chatFallback = memoryChatLimits(env.DAILY_GLOBAL_CAP)
 
-  if (env.UPSTASH_REDIS_REST_URL && env.UPSTASH_REDIS_REST_TOKEN) {
-    const redis = new Redis({
-      url: env.UPSTASH_REDIS_REST_URL,
-      token: env.UPSTASH_REDIS_REST_TOKEN
-    })
+  const redisConfig = resolveRedisConfig(env)
+  if (redisConfig.ok) {
+    log('info', 'redis_configured', { backend: 'upstash', source: redisConfig.source })
+    const redis = new Redis({ url: redisConfig.url, token: redisConfig.token })
     const limiter = (prefix: string, window: ReturnType<typeof Ratelimit.slidingWindow>) =>
       new Ratelimit({ redis, limiter: window, prefix, analytics: false, timeout: 2_000 })
 
@@ -104,6 +104,7 @@ function build(): Services {
 
   log('warn', 'upstash_not_configured', {
     backend: 'memory',
+    reason: redisConfig.reason,
     note: 'Fallback em memoria: so para dev. No Vercel cada instancia teria o seu contador.'
   })
   return {

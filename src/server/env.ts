@@ -12,7 +12,10 @@ const envSchema = z.object({
   ORQ_RUN_KEY: z.preprocess(blankIsUndefined, z.string().min(1)),
   DAILY_GLOBAL_CAP: z.preprocess(blankIsUndefined, z.coerce.number().int().positive().default(500)),
   UPSTASH_REDIS_REST_URL: z.preprocess(blankIsUndefined, z.url().optional()),
-  UPSTASH_REDIS_REST_TOKEN: z.preprocess(blankIsUndefined, z.string().min(1).optional())
+  UPSTASH_REDIS_REST_TOKEN: z.preprocess(blankIsUndefined, z.string().min(1).optional()),
+  // String de conexão `rediss://default:<token>@<host>:6379`. Texto livre de propósito: um formato
+  // inesperado cai no fallback em memória com um aviso (ver redis-config.ts), não derruba o app.
+  UPSTASH_REDIS_URL: z.preprocess(blankIsUndefined, z.string().min(1).optional())
 })
 
 export type ServerEnv = z.infer<typeof envSchema>
