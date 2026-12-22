@@ -18,9 +18,9 @@ margem de erro) e as seções 8 e 10 (o que está em aberto, inclusive LGPD).
 
 ## 1. Problema e usuário
 
-**Usuário:** dono ou gerente de um restaurante que hoje só faz delivery e quer
-entender o Comer Fora: reservas, benefícios, Giftback, totem, taxas e repasse,
-ativação.
+**Usuário:** dono ou gerente de um restaurante com salão que hoje usa o iFood só
+para delivery e quer entender o Comer Fora: reservas, benefícios, Giftback,
+totem, taxas e repasse, ativação. Cozinha só de delivery não é elegível.
 
 **Problema:** as regras mudam. A política de Giftback, por exemplo, passou de
 teto de 20% e validade de 90 dias (v1) para 15% e 30 dias (v2). Um assistente

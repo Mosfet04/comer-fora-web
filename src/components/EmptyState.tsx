@@ -9,7 +9,7 @@ export function EmptyState({ onPick }: { onPick: (question: string) => void }) {
   return (
     <section className="flex flex-col gap-5 py-6">
       <p className="text-base text-neutral-700">
-        Para restaurantes que hoje só fazem delivery e querem entender o Comer Fora.
+        Para restaurantes com salão que hoje usam o iFood só para delivery e querem entender o Comer Fora.
       </p>
       <div>
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
