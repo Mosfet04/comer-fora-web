@@ -80,7 +80,10 @@ function Composer({ onSend, disabled }: { onSend: (text: string) => void; disabl
         </button>
       </div>
       <div className="mt-1.5 flex justify-between gap-3 text-[11px] text-neutral-500">
-        <span>Respostas geradas por IA a partir de regras fictícias.</span>
+        <span>
+          Respostas geradas por IA a partir de regras fictícias. Não envie dados pessoais. As
+          conversas podem ser gravadas para avaliar o protótipo.
+        </span>
         {text.length >= MAX_MESSAGE_LENGTH * 0.8 && (
           <span>
             {text.length}/{MAX_MESSAGE_LENGTH}
