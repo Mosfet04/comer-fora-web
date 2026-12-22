@@ -10,6 +10,8 @@ const envSchema = z.object({
   ORQ_BASE_URL: z.preprocess(blankIsUndefined, z.url({ protocol: /^https?$/ })),
   // Server-only. Nunca NEXT_PUBLIC_: o prefixo mandaria a chave para o browser.
   ORQ_RUN_KEY: z.preprocess(blankIsUndefined, z.string().min(1)),
+  // Só para o aquecimento. Texto livre de propósito: um valor ruim não pode derrubar o chat.
+  MCP_BASE_URL: z.preprocess(blankIsUndefined, z.string().min(1).optional()),
   DAILY_GLOBAL_CAP: z.preprocess(blankIsUndefined, z.coerce.number().int().positive().default(500)),
   UPSTASH_REDIS_REST_URL: z.preprocess(blankIsUndefined, z.string().min(1).optional()),
   UPSTASH_REDIS_REST_TOKEN: z.preprocess(blankIsUndefined, z.string().min(1).optional()),

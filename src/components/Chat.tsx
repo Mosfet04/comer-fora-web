@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 
+import { requestWarmup } from '@/lib/request-warmup'
 import { MAX_MESSAGE_LENGTH } from '@/lib/schemas'
 import { useCopilotChat } from '@/lib/useCopilotChat'
 
@@ -93,6 +94,8 @@ function Composer({ onSend, disabled }: { onSend: (text: string) => void; disabl
 export function Chat() {
   const { messages, streaming, send, retry, vote, reset } = useCopilotChat()
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => requestWarmup(), [])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })

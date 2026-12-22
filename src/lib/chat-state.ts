@@ -64,16 +64,22 @@ export interface AgentMessage {
   runId?: string
   tools: ToolCall[]
   status: 'streaming' | 'done' | 'error'
+  /** Passou de SLOW_START_MS sem texto: a UI avisa da partida a frio. */
+  slow?: boolean
   error?: ChatError
   vote?: Vote
 }
 
 export type Message = UserMessage | AgentMessage
 
+/** Espera sem texto a partir da qual a UI avisa que o servidor está iniciando. */
+export const SLOW_START_MS = 8_000
+
 export type ChatAction =
   | { type: 'send'; question: string; userMessageId: string; agentMessageId: string }
   | { type: 'chunk'; chunk: RunChunk }
   | { type: 'fail'; error: ChatError }
+  | { type: 'slow'; messageId: string }
   | { type: 'end' }
   | { type: 'discard-failed' }
   | { type: 'vote'; messageId: string; vote: Vote | undefined }
@@ -163,6 +169,13 @@ export function chatReducer(state: Message[], action: ChatAction): Message[] {
     case 'fail':
       return updateLastAgent(state, (message) =>
         message.status === 'streaming' ? { ...message, status: 'error', error: action.error } : message
+      )
+
+    case 'slow':
+      return updateLastAgent(state, (message) =>
+        message.id === action.messageId && message.status === 'streaming' && !message.content
+          ? { ...message, slow: true }
+          : message
       )
 
     case 'end':

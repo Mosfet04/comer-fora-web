@@ -79,6 +79,7 @@ Sem essas duas variáveis a página abre, mas toda pergunta devolve erro.
 | --- | --- | --- |
 | `ORQ_BASE_URL` | sim | URL do orquestrador, com o agente `copiloto-comer-fora` |
 | `ORQ_RUN_KEY` | sim | chave de run; também é o segredo do HMAC do IP |
+| `MCP_BASE_URL` | não | URL do comer-fora-mcp, só no servidor, para o aquecimento. Sem ela, só o orquestrador é aquecido |
 | `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | em produção | Redis para limites, votos e contadores. Sem ele, tudo fica na memória de cada instância |
 | `KV_REST_API_URL` + `KV_REST_API_TOKEN` | alternativa | o mesmo Redis, com os nomes que a integração Upstash do Vercel cria |
 | `DAILY_GLOBAL_CAP` | não | teto de mensagens por dia, somando todos os IPs (padrão 500) |
@@ -142,6 +143,12 @@ Não há números de uso aqui, porque os contadores incluem chamadas de teste.
 **Do produto**
 - **Disponibilidade.** A demo depende de cota gratuita, e uma resposta pode ser
   cortada no meio por erro do orquestrador ou do provedor.
+- **Partida a frio.** O orquestrador e o MCP ficam em zero réplicas quando
+  parados, por custo, e a primeira resposta pode levar até 1 minuto. Ao abrir, a
+  página chama `POST /api/warmup`, que liga os dois (no máximo uma vez por minuto,
+  somando todos os visitantes), e a UI avisa depois de 8 s sem texto. O BFF espera
+  a resposta completa por até 80 s; passando disso, mostra erro de tempo e o botão
+  **Reenviar**.
 - **Taxa inventada.** Nada impede, em produção, que o agente passe ao simulador
   uma taxa de retorno que o usuário não deu. Só o eval pega isso
   ([medição](https://github.com/Mosfet04/comer-fora-mcp/blob/main/evals/resultados/mudanca_contrato_taxa_de_retorno.md)).

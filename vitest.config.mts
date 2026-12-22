@@ -11,6 +11,8 @@ export default defineConfig({
       'server-only': fromRoot('./tests/stubs/server-only.ts')
     }
   },
+  // O tsconfig deixa o JSX para o Next; aqui os testes precisam dele compilado.
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts']

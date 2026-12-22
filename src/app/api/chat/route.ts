@@ -12,8 +12,8 @@ import { checkChat, ipKey, recordRun, recordRunError } from '@/server/services'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-// Folga sobre o prazo de 60 s do orquestrador, para o aviso de timeout sair.
-// Se o plano da Vercel limitar a menos que isto, baixe para o teto do plano.
+// Folga sobre o prazo de 80 s do orquestrador, para o aviso de timeout sair.
+// O teto do plano Hobby da Vercel, com Fluid compute, é 300 s.
 export const maxDuration = 90
 
 const json = (status: number, body: Record<string, unknown>, headers: HeadersInit = {}) =>
@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
     )
   }
 
-  // 3) Run no orquestrador, com prazo total de 60 s e abort do browser.
+  // 3) Run no orquestrador, com prazo total de 80 s e abort do browser.
   // O pedido entra no denominador da taxa de erro (`runs:<dia>`) antes da chamada, seja qual for o
   // desfecho. Roda em `after` para não somar latência e para ter o mesmo destino do contador de erros.
   after(() => recordRun())

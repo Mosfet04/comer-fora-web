@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 
-import { chatReducer, isStreaming, type Message, type Vote } from './chat-state'
+import { SLOW_START_MS, chatReducer, isStreaming, type Message, type Vote } from './chat-state'
 import { getAnonymousUserId, uuid } from './ids'
 import useAIResponseStream from './useAIResponseStream'
 
@@ -24,7 +24,9 @@ export function useCopilotChat() {
       busyRef.current = true
       const controller = new AbortController()
       abortRef.current = controller
-      dispatch({ type: 'send', question, userMessageId: uuid(), agentMessageId: uuid() })
+      const agentMessageId = uuid()
+      dispatch({ type: 'send', question, userMessageId: uuid(), agentMessageId })
+      const slowTimer = setTimeout(() => dispatch({ type: 'slow', messageId: agentMessageId }), SLOW_START_MS)
       sessionRef.current ??= uuid()
       try {
         await streamResponse({
@@ -40,6 +42,7 @@ export function useCopilotChat() {
           onComplete: () => dispatch({ type: 'end' })
         })
       } finally {
+        clearTimeout(slowTimer)
         busyRef.current = false
       }
     },

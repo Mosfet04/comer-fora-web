@@ -58,6 +58,12 @@ interface Services {
   errors: ErrorCounter
   /** Pedidos que chamaram o orquestrador, por dia (`runs:<yyyy-mm-dd>`): o denominador da taxa. */
   runs: RunsCounter
+  warmup: WarmupLock
+}
+
+/** `true` para quem pode aquecer agora: no máximo um por minuto, somando todos os visitantes. */
+interface WarmupLock {
+  acquire(): Promise<boolean>
 }
 
 const globalForServices = globalThis as unknown as { __comerForaServices?: Services }
@@ -97,6 +103,23 @@ class UpstashFeedbackStore implements FeedbackStore {
   }
 }
 
+// SET NX com TTL: a chave existe durante o minuto seguinte a um aquecimento.
+class UpstashWarmupLock implements WarmupLock {
+  constructor(private readonly redis: Redis) {}
+
+  async acquire() {
+    return (await this.redis.set('cf:warmup', '1', { nx: true, ex: MINUTE / 1000 })) === 'OK'
+  }
+}
+
+class MemoryWarmupLock implements WarmupLock {
+  private readonly limiter = new MemoryWindowLimiter(1, MINUTE)
+
+  async acquire() {
+    return (await this.limiter.limit('warmup')).success
+  }
+}
+
 function build(): Services {
   const env = getServerEnv()
   const chatFallback = memoryChatLimits(env.DAILY_GLOBAL_CAP)
@@ -128,7 +151,8 @@ function build(): Services {
       feedbackLimiter: limiter('cf:rl:fb', Ratelimit.slidingWindow(FEEDBACK_PER_MINUTE, '1 m')),
       feedback: new UpstashFeedbackStore(redis),
       errors: new RedisErrorCounter(redis),
-      runs: new RedisRunsCounter(redis)
+      runs: new RedisRunsCounter(redis),
+      warmup: new UpstashWarmupLock(redis)
     }
   }
 
@@ -144,7 +168,8 @@ function build(): Services {
     feedbackLimiter: new MemoryWindowLimiter(FEEDBACK_PER_MINUTE, MINUTE),
     feedback: new MemoryFeedbackStore(),
     errors: new MemoryErrorCounter(),
-    runs: new MemoryRunsCounter()
+    runs: new MemoryRunsCounter(),
+    warmup: new MemoryWarmupLock()
   }
 }
 

@@ -11,7 +11,7 @@ import { log } from './log'
 
 export const AGENT_ID = 'copiloto-comer-fora'
 /** Prazo TOTAL do run (cabeçalhos + stream), não só até os cabeçalhos. */
-export const UPSTREAM_TIMEOUT_MS = 60_000
+export const UPSTREAM_TIMEOUT_MS = 80_000
 
 export type UpstreamFailure =
   | 'unavailable' // 5xx, 429, rede: o modelo/orquestrador não atendeu agora

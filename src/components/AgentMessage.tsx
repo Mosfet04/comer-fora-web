@@ -40,6 +40,12 @@ export function AgentMessage({
         streaming && !message.content && <Status label="pensando…" />
       )}
 
+      {streaming && message.slow && !message.content && (
+        <p className="mt-1 text-sm text-neutral-500">
+          Iniciando o servidor. A primeira resposta pode levar até 1 minuto.
+        </p>
+      )}
+
       {message.content && <MarkdownRenderer>{message.content}</MarkdownRenderer>}
 
       {message.status === 'done' && (
