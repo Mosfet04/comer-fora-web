@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from 'react'
 
-import { SLOW_START_MS, chatReducer, isStreaming, type Message, type Vote } from './chat-state'
+import { SLOW_START_MS, chatReducer, isServerWarm, isStreaming, type Message, type Vote } from './chat-state'
 import { getAnonymousUserId, uuid } from './ids'
 import useAIResponseStream from './useAIResponseStream'
 
@@ -14,6 +14,8 @@ export function useCopilotChat() {
   const sessionRef = useRef<string | null>(null)
   // Evita dois envios no mesmo tick (o state do reducer só atualiza no render).
   const busyRef = useRef(false)
+  // Última resposta do servidor. O reset não apaga: conversa nova, mesmos containers.
+  const lastResponseAtRef = useRef<number | null>(null)
   const streaming = isStreaming(messages)
 
   // Saiu da página: corta o fetch (e o BFF corta o do orquestrador).
@@ -26,7 +28,9 @@ export function useCopilotChat() {
       abortRef.current = controller
       const agentMessageId = uuid()
       dispatch({ type: 'send', question, userMessageId: uuid(), agentMessageId })
-      const slowTimer = setTimeout(() => dispatch({ type: 'slow', messageId: agentMessageId }), SLOW_START_MS)
+      const slowTimer = isServerWarm(lastResponseAtRef.current, Date.now())
+        ? undefined
+        : setTimeout(() => dispatch({ type: 'slow', messageId: agentMessageId }), SLOW_START_MS)
       sessionRef.current ??= uuid()
       try {
         await streamResponse({
@@ -37,7 +41,11 @@ export function useCopilotChat() {
             user_id: getAnonymousUserId()
           },
           signal: controller.signal,
-          onChunk: (chunk) => dispatch({ type: 'chunk', chunk }),
+          onChunk: (chunk) => {
+            // RunError não prova que o servidor está ligado: pode ser o prazo do BFF.
+            if (chunk.event !== 'RunError') lastResponseAtRef.current = Date.now()
+            dispatch({ type: 'chunk', chunk })
+          },
           onError: (error) => dispatch({ type: 'fail', error }),
           onComplete: () => dispatch({ type: 'end' })
         })

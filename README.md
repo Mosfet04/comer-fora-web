@@ -146,7 +146,9 @@ Não há números de uso aqui, porque os contadores incluem chamadas de teste.
 - **Partida a frio.** O orquestrador e o MCP ficam em zero réplicas quando
   parados, por custo, e a primeira resposta pode levar até 1 minuto. Ao abrir, a
   página chama `POST /api/warmup`, que liga os dois (no máximo uma vez por minuto,
-  somando todos os visitantes), e a UI avisa depois de 8 s sem texto. O BFF espera
+  somando todos os visitantes), e a UI avisa depois de 8 s sem texto, exceto se o
+  servidor já respondeu nos últimos 5 minutos (o tempo que os containers levam
+  para desligar). O BFF espera
   a resposta completa por até 80 s; passando disso, mostra erro de tempo e o botão
   **Reenviar**.
 - **Taxa inventada.** Nada impede, em produção, que o agente passe ao simulador

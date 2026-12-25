@@ -4,8 +4,10 @@ import { describe, expect, it } from 'vitest'
 
 import { AgentMessage } from '@/components/AgentMessage'
 import {
+  SERVER_IDLE_MS,
   SLOW_START_MS,
   chatReducer,
+  isServerWarm,
   type AgentMessage as AgentMessageData,
   type ChatAction,
   type Message
@@ -43,4 +45,17 @@ describe('aviso de partida a frio', () => {
 
   it('o prazo de uma pergunta não marca a seguinte', () =>
     expect(html(play(send, { type: 'slow', messageId: 'outra' }))).not.toContain(NOTICE))
+})
+
+describe('servidor ainda ligado', () => {
+  const now = 1_000_000_000
+
+  it('o intervalo é o cooldown de 5 min dos containers', () => expect(SERVER_IDLE_MS).toBe(300_000))
+
+  it('sem resposta anterior, conta como parado', () => expect(isServerWarm(null, now)).toBe(false))
+
+  it('respondeu dentro do intervalo: ligado', () =>
+    expect(isServerWarm(now - SERVER_IDLE_MS + 1, now)).toBe(true))
+
+  it('passou do intervalo: parado', () => expect(isServerWarm(now - SERVER_IDLE_MS, now)).toBe(false))
 })

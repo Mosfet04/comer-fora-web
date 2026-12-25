@@ -64,7 +64,7 @@ export interface AgentMessage {
   runId?: string
   tools: ToolCall[]
   status: 'streaming' | 'done' | 'error'
-  /** Passou de SLOW_START_MS sem texto: a UI avisa da partida a frio. */
+  /** Passou de SLOW_START_MS sem texto, com o servidor parado antes: a UI avisa da partida a frio. */
   slow?: boolean
   error?: ChatError
   vote?: Vote
@@ -74,6 +74,13 @@ export type Message = UserMessage | AgentMessage
 
 /** Espera sem texto a partir da qual a UI avisa que o servidor está iniciando. */
 export const SLOW_START_MS = 8_000
+
+/** Tempo sem chamadas até os containers voltarem a zero réplicas (`cooldownPeriod` do Container Apps). */
+export const SERVER_IDLE_MS = 5 * 60_000
+
+/** O servidor respondeu há pouco e segue ligado: uma demora agora não é partida a frio. */
+export const isServerWarm = (lastResponseAt: number | null, now: number): boolean =>
+  lastResponseAt !== null && now - lastResponseAt < SERVER_IDLE_MS
 
 export type ChatAction =
   | { type: 'send'; question: string; userMessageId: string; agentMessageId: string }
